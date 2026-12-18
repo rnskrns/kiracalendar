@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <script>
+    (function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const key = urlParams.get('key');
+        const cafeUrl = "https://cafe.naver.com/flower509/48018";
+
+        // 0. 로컬 미리보기(로컬호스트)는 키 검증 없이 그대로 통과
+        const isLocalHost = ["localhost", "127.0.0.1", "0.0.0.0", "::1"].includes(window.location.hostname);
+        if (isLocalHost) {
+            return;
+        }
+        
+        // 1. 세션 스토리지에서 인증 여부 확인 (탭을 닫으면 사라짐)
+        const isVerified = sessionStorage.getItem('danz_auth') === 'true';
+
+        // 2. 키가 있거나 이미 세션 인증이 된 경우
+        if (key === "1as542fs" || key === "danz59_nimda") {
+            sessionStorage.setItem('danz_auth', 'true'); // 세션에 인증 저장
+        } else if (!isVerified) {
+            // 키도 없고 세션 기록도 없으면 카페로 이동
+            alert("일정 확인을 위해 단즈님 팬카페를 통해 접속해 주세요.");
+            window.location.replace(cafeUrl);
+            return;
+        }
+
+        // 3. 인증 성공 시 주소창 깔끔하게 정리
+        if (window.history.replaceState) {
+            const cleanUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+            window.history.replaceState({}, document.title, cleanUrl);
+        }
+    })();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KIRA</title>
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="KIRA">
+    <meta property="og:description" content="방송일정">
+    <link rel="preload" as="image" href="./images/loading1.webp" fetchpriority="high">
+    <link rel="preload" as="image" href="./images/loading2.webp" fetchpriority="high">
+    <link rel="preload" as="image" href="./images/loading3.webp" fetchpriority="high">
+    <link rel="preload" as="image" href="./images/loading4.webp" fetchpriority="high">    
+    <link rel="shortcut icon" href="./images/favicon.png" />
+    <link rel="icon" href="./images/favicon.png" type="image/png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./images/favicon.png">
+
+<meta property="og:image" content="https://i.postimg.cc/RF7Qm9z3/danjeu-baeneo.jpg">
+    <meta property="og:url" content="https://danzcalendar.vercel.app/">
+    <link rel="image_src" href="https://i.postimg.cc/RF7Qm9z3/danjeu-baeneo.jpg">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="KIRA">
+    <meta name="twitter:description" content="방송일정">
+    <meta name="twitter:image" content="https://i.postimg.cc/RF7Qm9z3/danjeu-baeneo.jpg">
+
+    <meta name="theme-color" content="#ffffff">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <link rel="stylesheet" href="style.css?v=20261218-mobile-week-1049">
+    <style>
+        body.is-loading > *:not(#loadingOverlay) {
+            visibility: hidden;
+        }
+    </style>
+
+    <style>
+        .event-modal-box { box-shadow: 0 10px 30px rgba(122, 60, 122, 0.15); }
+        .event-modal-delete-btn { color: #7A5A2F; } 
+        .event-modal-delete-btn:hover { color: #5E3E1A; }
+        .event-custom-input { width: 100%; padding: 12px 14px; border: 1px solid #D1D5DB; border-radius: 20px; font-size: 14px; background-color: #fafaf9; color: #4E4942; transition: all 0.2s; } 
+        .event-custom-input:focus { outline: none; border-color: #cbd5e1; background-color: #ffffff; box-shadow: none; }
+        @media(min-width: 1025px) {
+            .header-right { justify-self: end !important; width: 100%; }
+        }
+        @keyframes force-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body id="mainBody" class="is-loading">
+    <!-- 기존 로딩 코드 -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="custom-loading-container">
+            <div style="position: relative; width: 190px; height: 190px; display: flex; justify-content: center; align-items: center; margin: 0 auto;">
+                <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 100%; border: 5px solid transparent; border-top-color: #ffeca2; box-sizing: border-box; animation: force-spin 1s linear infinite;"></div>
+                <img id="randomLoadingImg" src="" alt="" style="position: relative; width: 170px; height: 170px; border-radius: 50%; object-fit: cover; border: none; box-sizing: border-box; z-index: 2;">
+            </div>
+        </div>
+        <div class="cute-loading-text" style="display: none;">
+            <span>L</span><span>O</span><span>A</span><span>D</span><span>I</span><span>N</span><span>G</span>
+        </div>
+    </div>
+
+    <script>
+        (async function() {
+            const defaults = ["./images/loading1.webp","./images/loading2.webp","./images/loading3.webp","./images/loading4.webp"];
+            const EXTS = ['webp', 'png', 'gif', 'jpg', 'jpeg'];
+            const imgTarget = document.getElementById('randomLoadingImg');
+            const loadingVersion = localStorage.getItem('danzLoadingImageUpdatedAt') || '0';
+            const versionedUrl = url => url + (url.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(loadingVersion);
+            imgTarget.onload = function() { imgTarget.style.opacity = '1'; };
+            const probe = (url) => new Promise(resolve => { const t = new Image(); t.onload = () => resolve(true); t.onerror = () => resolve(false); t.src = url; });
+            // 관리 설정에서 저장한 로딩 이미지 이름 (localStorage 캐시) 중 하나를 선택
+            async function pickCustom() {
+                let names = [], resolved = {};
+                try { names = JSON.parse(localStorage.getItem('danzLoadingImageNames') || '[]'); } catch (e) {}
+                try { resolved = JSON.parse(localStorage.getItem('danzLoadingResolved') || '{}'); } catch (e) {}
+                if (!Array.isArray(names) || !names.length) return null;
+                let idx = parseInt(localStorage.getItem('danzLoadingCustomIndex'), 10);
+                if (isNaN(idx) || idx < 0 || idx >= names.length) idx = 0;
+                const name = names[idx];
+                localStorage.setItem('danzLoadingCustomIndex', (idx + 1) % names.length);
+                if (resolved[name]) return resolved[name];
+                const candidates = /\.(webp|png|gif|jpe?g)$/i.test(name)
+                    ? [`./images/${encodeURIComponent(name)}`]
+                    : EXTS.map(ext => `./images/${encodeURIComponent(name)}.${ext}`);
+                for (const url of candidates) { if (await probe(url)) return url; }
+                return null;
+            }
+            let pickedGif = null;
+            try { pickedGif = await pickCustom(); } catch (e) {}
+            if (!pickedGif) {
+                let gifIndex = parseInt(localStorage.getItem('loadingGifIndex'), 10);
+                if (isNaN(gifIndex) || gifIndex < 0 || gifIndex >= defaults.length) gifIndex = 0;
+                pickedGif = defaults[gifIndex];
+                localStorage.setItem('loadingGifIndex', (gifIndex + 1) % defaults.length);
+            }
+            pickedGif = versionedUrl(pickedGif);
+            imgTarget.onerror = function() { imgTarget.onerror = null; imgTarget.src = versionedUrl(defaults[0]); };
+            try {
+                const cache = await caches.open('loading-images');
+                const cachedResponse = await cache.match(pickedGif);
+                if (cachedResponse) {
+                    imgTarget.src = URL.createObjectURL(await cachedResponse.blob());
+                } else {
+                    const response = await fetch(pickedGif);
+                    if (response.ok) {
+                        cache.put(pickedGif, response.clone());
+                        imgTarget.src = URL.createObjectURL(await response.blob());
+                    } else {
+                        imgTarget.src = pickedGif;
+                    }
+                }
+            } catch (error) {
+                console.warn("캐시 로드 실패, 기본 URL을 사용합니다:", error);
+                imgTarget.src = pickedGif;
+            }
+        })();
+    </script>
+
+    <header class="main-header">
+        <div class="header-left">
+            <div id="todaySchedulePanel" class="today-summary">
+                <h4 class="today-summary-header" style="font-family: 'TMoneyDungunbaram', sans-serif;">
+                    <span class="today-summary-title">
+                        <a id="soopLiveStatus" class="soop-live-status" href="https://play.sooplive.com/danz59/" target="_blank" rel="noopener" aria-label="단즈 SOOP 방송 상태 및 방송 보러가기">
+                            <span class="soop-live-dot" aria-hidden="true"></span>
+                        </a>
+                        <span>TODAY</span>
+                    </span>
+                    <span id="todayBangonTime" class="today-bangon-time" aria-label="오늘 뱅온시간"></span>
+                </h4>
+                <div id="summaryContent"></div>
+            </div>
+        </div>
+        <div class="header-center"></div>
+        <div class="header-right"></div>
+    </header>
+
+    <div class="container">
+        <img src="./images/header-deco.png" alt="장식 이미지" class="container-corner-deco">
+        <!-- 👉 오른쪽 책갈피 통합 -->
+        <div class="header-side-btns right-side">
+            <!-- 0. 일정표 -->
+            <button id="scheduleTabBtn" onclick="goToSchedulePage()" class="side-btn" title="일정표">
+                <img class="custom-icon" src="./images/icon_schedule.png" alt="일정표">
+            </button>
+            <!-- 1. UP! -->
+            <button onclick="toggleUpBoard()" class="side-btn" title="UP! 게시판">
+                <img class="custom-icon" src="./images/icon_up.png" alt="UP!">
+            </button>
+            <!-- 2-1. GAME -->
+            <a href="https://cafe.naver.com/kirasroom" target="_blank" rel="noopener noreferrer" class="side-btn" title="네이버 카페 바로가기"><img class="custom-icon" src="./images/icon_cafe.png" alt="카페"></a>
+            <!-- 3. 숲 -->
+            <a href="https://www.sooplive.com/station/kirababy2" target="_blank" class="side-btn" title="SOOP 채널 바로가기">
+                <img class="custom-icon" src="./images/icon_soop.png" alt="SOOP Logo">
+            </a>
+            <!-- 4. 유튜브 -->
+            <a href="https://www.youtube.com/channel/UCQT3WjZYASqLyYcEUblKmrg" target="_blank" rel="noopener noreferrer" class="side-btn" title="유튜브 채널 바로가기">
+                <img class="custom-icon" src="./images/icon_yt.png" alt="유튜브">
+            </a>
+            <a href="https://www.youtube.com/@yukira_game" target="_blank" rel="noopener noreferrer" class="side-btn" title="유키라 게임 유튜브 바로가기">
+                <img class="custom-icon" src="./images/icon_yt2.png" alt="유키라 게임 유튜브">
+            </a>
+            <button id="adminBtn" class="side-btn" title="관리자 로그인" onclick="promptAdmin(event)">
+                <img class="custom-icon login-icon" src="./images/icon_login.png" alt="로그인">
+                <img src="https://stimg.sooplive.com/LOGO/ki/kirababy2/kirababy2.jpg" class="admin-profile-img" alt="관리자" style="display:none; width:28px; height:28px; border-radius:50%;">
+            </button>
+        </div>
+
+        <div class="calendar-top">
+            <div id="searchSortDropdownMenu" class="search-type-dropdown-menu hidden"></div>
+            <div id="searchTypeDropdownMenu" class="search-type-dropdown-menu hidden"></div>
+            <div class="calendar-header mt-2" style="width: 100%;">
+                <div class="calendar-header-top" style="position: relative; display: flex; justify-content: center; align-items: center; width: 100%;">
+                    <button id="searchOpenBtn" class="search-open-btn" title="일정 검색" onclick="toggleSearchPanel()">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.2" y2="16.2"></line></svg>
+                    </button>
+                    <div id="scheduleSearchPanel" class="schedule-search-panel">
+                        <input type="text" id="scheduleSearchInput" class="search-panel-input" placeholder="일정 제목/멤버로 검색" autocomplete="off">
+                        <button type="button" id="searchSortDropdownBtn" class="search-type-dropdown-btn" onclick="toggleSearchSortDropdown(event)">
+                            <span id="searchSortDropdownLabel">최신순</span>
+                            <svg class="search-type-dropdown-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        <button type="button" id="searchTypeDropdownBtn" class="search-type-dropdown-btn" onclick="toggleSearchTypeDropdown(event)">
+                            <span id="searchTypeDropdownLabel">전체 유형</span>
+                            <svg class="search-type-dropdown-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        <button type="button" class="search-panel-close" onclick="closeSearchPanel()" title="닫기">✕</button>
+                    </div>
+                    <div class="calendar-header-title">
+                        <button class="nav-btn" onclick="moveMonth(-1)">◀</button>
+                        <h2 id="monthDisplay" class="text-4xl font-black cursor-pointer hover:text-amber-400 transition-colors text-center select-none" style="min-width: 240px;" title="월 선택" onclick="openMonthPicker()"></h2>
+                        <button class="nav-btn" onclick="moveMonth(1)">▶</button>
+                    </div>
+                    <button id="paintOpenBtn" class="paint-open-btn" title="그림판 열기" onclick="openPaintModal()">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16.862 3.487 3.651 3.651a1.2 1.2 0 0 1 0 1.697L9.75 19.298 4 20l.702-5.75L15.165 3.487a1.2 1.2 0 0 1 1.697 0Z"/><path d="m14 5 5 5"/></svg>
+                    </button>
+                    <button id="memoOpenBtn" class="header-utility-btn" title="메모 열기" aria-label="메모 열기" onclick="openQuickMemo()">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="calendar-body">
+            <div id="calendarMain" class="calendar-main">
+                <div class="calendar-grid" id="calendarGrid"></div>
+                <div class="calendar-gallery-grid" id="calendarGalleryGrid" style="display:none;"></div>
+            </div>
+
+            <button class="mobile-nav-arrow left-arrow" onclick="moveMonth(-1)" aria-label="이전 달"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+            <button class="mobile-nav-arrow right-arrow" onclick="moveMonth(1)" aria-label="다음 달"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+            
+            <div id="upPanel" class="memo-panel-container">
+                <button class="mobile-player-close" onclick="toggleMobileUpBoard()" title="닫기" id="mobileUpCloseBtn" style="display: none;"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+                <div class="memo-panel-header" style="position: relative; justify-content: center;">
+                    <h3 style="margin: 0; font-family: 'AliceDigitalLearning'; font-weight: 900; color: #ffeca2;">📌UP눌러주세요</h3>
+                    <button id="upAddBtn" class="memo-add-button admin-only-btn" style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%);" onclick="openUpInput()">+</button>
+                </div>
+                <div id="upInputArea" class="memo-input-area hidden">
+                    <input type="text" id="upTitleInput" class="admin-input" placeholder="컨텐츠 이름" style="width:100%; padding:10px; font-size:14px; margin-bottom:8px;">
+                    <input type="url" id="upLinkInput" class="admin-input" placeholder="링크 주소 (https://...)" style="width:100%; padding:10px; font-size:14px; margin-bottom:8px;">
+                    <input type="date" id="upDeadlineInput" class="admin-input" title="마감 날짜" style="width:100%; padding:10px; font-size:14px; margin-bottom:8px;">
+                    <div class="memo-input-actions">
+                        <button class="btn btn-cancel" onclick="closeUpInput()">취소</button>
+                        <button class="btn btn-save" onclick="saveUpItem()">추가하기</button>
+                    </div>
+                </div>
+                <div id="upList" class="memo-list" style="padding: 10px;"></div>
+            </div>
+        </div>
+
+        <div hidden id="contentPage" class="game-page" style="display:none;">
+            <div class="game-page-header" style="margin-bottom: 14px;">
+                <h3 class="modal-title" style="margin-bottom:0; font-family: 'Netmarble', sans-serif; font-size: 32px;">KIRA 컨텐츠 타임라인</h3>
+                <button id="contentAddBtn" class="add-song-btn admin-only-btn" type="button" onclick="openContentForm()" title="컨텐츠 추가">+</button>
+            </div>
+
+            <div id="contentListView" style="display:flex; flex-direction:column;">
+                <div id="contentStatsBar" class="game-stats-bar"></div>
+
+                <div class="game-toolbar">
+                    <div class="game-search-wrap">
+                        <svg class="game-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        <input id="contentSearchInput" class="game-search-input" type="text" placeholder="컨텐츠 이름 검색" oninput="handleContentSearchInput()">
+                    </div>
+                    <div class="content-filter-dd" id="contentSortDD">
+                        <button type="button" class="game-filter-select content-filter-dd-btn" onclick="toggleContentDropdown('sort', event)">
+                            <span id="contentSortLabel">최신순</span>
+                        </button>
+                        <div class="content-filter-dd-menu hidden" id="contentSortMenu"></div>
+                    </div>
+                </div>
+
+                <div id="contentYearTabs" class="content-year-tabs"></div>
+
+                <div id="contentActiveFilters" class="content-active-filters" style="display:none;"></div>
+
+                <div id="contentGallery" class="game-gallery"></div>
+                <div id="contentEmptyMsg" class="game-empty-msg" style="display:none;">아직 등록된 컨텐츠가 없어요.</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 📌 컨텐츠 상세보기 - 팝업 모달 -->
+    <div hidden id="contentDetailModal" class="modal" onclick="if(event.target===this) closeContentDetail();">
+        <div class="modal-content" style="max-width: 820px;">
+            <button type="button" class="event-modal-delete-btn" onclick="closeContentDetail()" title="닫기">×</button>
+            <div class="content-detail-header" style="margin-left: 75px; margin-right: 75px;">
+                <h3 id="contentDetailTitle" class="game-detail-title"></h3>
+                <div id="contentDetailBadge" class="content-detail-badge"></div>
+            </div>
+            <div id="contentDetailImgWrap" class="content-detail-img-wrap" style="display:none; margin-top: 14px;">
+                <img id="contentDetailImg" class="content-detail-img" src="" alt="">
+            </div>
+            <div id="contentDetailVodList" class="content-detail-vod-list" style="margin-top: 14px;"></div>
+        </div>
+    </div>
+
+    <!-- 📌 컨텐츠 카드 우클릭 메뉴 (관리자 전용: 수정/삭제) -->
+    <div hidden id="contentCardContextMenu" class="content-card-context-menu" style="display:none;">
+        <button type="button" class="content-card-context-item" onclick="handleContentCardEdit()">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"></path></svg>
+            수정
+        </button>
+        <button type="button" class="content-card-context-item content-card-context-item-danger" onclick="handleContentCardDelete()">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+            삭제
+        </button>
+    </div>
+
+
+    <div id="infoModal" class="modal"><div class="modal-content"><div id="infoTitle" class="info-title"></div><div class="info-block"><div id="infoTime" class="time-badge"></div><div id="infoImageContainer" class="info-image-container"></div><div id="infoProfiles" class="profile-list"></div></div><button class="btn btn-cancel" style="margin-top: 15px;" onclick="closeModal('infoModal')">닫기</button></div></div>
+    
+    <div id="memberModal" class="modal">
+        <div class="modal-content" style="max-width: 520px;">
+            <h3 class="modal-title">멤버 관리</h3>
+            <div style="position:relative; margin-bottom:14px;">
+                <input type="text" id="memberSearchInput" class="admin-input" placeholder="🔍 멤버 검색..." oninput="filterMemberList()" style="margin-bottom:0;">
+            </div>
+            <div id="memberList" class="member-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 15px; margin-top: 10px; max-height:280px; overflow-y:auto;"></div>
+            <div class="member-add-box">
+                <h4 style="font-weight:900; margin-bottom:12px;">새 멤버 추가</h4>
+                <input type="text" id="newMemberName" class="admin-input" placeholder="멤버 이름 (닉네임)" style="margin-bottom: 8px;">
+                <input type="text" id="newMemberId" class="admin-input" placeholder="SOOP 아이디" style="margin-bottom: 12px;">
+                <input type="hidden" id="newMemberImg">
+                <button class="btn btn-save" style="width:100%; padding:14px;" onclick="addMember()">추가하기</button>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:15px;">
+                <button class="btn btn-save" style="flex:1; background:#E8F4FD; color:#1a6ba0; border:1.5px solid #b3d9f5;" onclick="openGroupModal()">그룹 관리</button>
+                <button class="btn btn-cancel" style="flex:1;" onclick="closeModal('memberModal')">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 그룹 관리 모달 -->
+    <div id="groupModal" class="modal">
+        <div class="modal-content" style="max-width: 520px;">
+            <h3 class="modal-title">그룹 관리</h3>
+            <div id="groupList" style="margin-bottom:16px;"></div>
+            <div class="member-add-box">
+                <h4 style="font-weight:900; margin-bottom:12px;">새 그룹 추가</h4>
+                <input type="text" id="newGroupName" class="admin-input" placeholder="그룹 이름 (예: 합방팀A)" style="margin-bottom:12px;">
+                <div style="position:relative; margin-bottom:8px;">
+                    <input type="text" id="groupMemberSearch" class="admin-input" placeholder="🔍 멤버 검색..." oninput="filterGroupMemberPicker()" style="margin-bottom:0;">
+                </div>
+                <div id="groupMemberPicker" style="display:flex; flex-wrap:wrap; gap:8px; max-height:180px; overflow-y:auto; padding:10px; background:#fafaf9; border:1px solid #e5e7eb; border-radius:10px; margin-bottom:12px;"></div>
+                <div id="groupSelectedPreview" style="font-size:13px; color:#7A5A2F; font-weight:700; margin-bottom:12px; min-height:18px;"></div>
+                <button id="groupSaveBtn" class="btn btn-save" style="width:100%; padding:14px;" onclick="saveGroup()">그룹 저장</button>
+                <button id="groupCancelEditBtn" class="btn btn-cancel" style="width:100%; padding:10px; margin-top:8px; display:none;" onclick="cancelGroupEdit()">수정 취소</button>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:15px;">
+                <button class="btn btn-cancel" style="flex:1;" onclick="closeModal('groupModal')">닫기</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 📌 컨텐츠 기록 - 추가/수정 모달 -->
+    <div hidden id="adminContentFormModal" class="modal">
+        <div class="modal-content" style="max-width: 560px;">
+            <h3 class="modal-title" id="adminContentFormTitle">컨텐츠 추가</h3>
+            <div class="admin-form-row">
+                <input id="newContentTitle" class="admin-input" type="text" placeholder="컨텐츠 이름을 입력하세요">
+            </div>
+            <div class="album-art-section">
+                <div id="contentArtPreview" class="content-art-preview" onmousedown="startContentImgDrag(event)" ontouchstart="startContentImgDrag(event)">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                </div>
+                <p id="contentArtPositionHint" class="content-art-position-hint" style="display:none;">🖐️ 이미지를 드래그하면 목록에 보일 위치를 조정할 수 있어요</p>
+                <div class="album-art-controls" style="margin-top: 10px;">
+                    <input type="file" id="contentImgFileInput" accept="image/*" onchange="handleContentImgUpload(this)" style="display: block; margin-bottom: 10px; font-size: 13px; color: #64748b; cursor: pointer;">
+                    <div class="album-art-manual-row">
+                        <input id="contentArtUrlInput" class="admin-input" type="text" placeholder="이미지가 없으면 링크를 직접 입력하세요" oninput="updateContentArtManual()">
+                        <button type="button" class="album-art-clear-btn" onclick="clearContentArt()" title="이미지 제거">✕</button>
+                    </div>
+                </div>
+            </div>
+            <input type="hidden" id="newContentImage" value="">
+            <input type="hidden" id="newContentImagePosition" value="50% 50%">
+
+            <div class="admin-form-row" id="contentTypeFieldRow" style="margin-top: 12px;">
+                <label style="display: block; font-weight: 800; margin-bottom: 6px; color: #7A5A2F; font-size: 13px;">유형 (여러 개 선택 가능)</label>
+                <div id="newContentTypePicker" class="content-type-picker"></div>
+            </div>
+
+            <div class="game-meta-row" id="contentDateFieldRow" style="margin-top: 16px;">
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 800; margin-bottom: 6px; color: #7A5A2F; font-size: 13px;">날짜</label>
+                    <input type="date" id="newContentDate" class="admin-input" style="padding: 10px 12px;">
+                </div>
+            </div>
+
+            <div class="admin-form-row" id="contentVodFieldRow" style="margin-top: 12px;">
+                <label style="display: block; font-weight: 800; margin-bottom: 6px; color: #7A5A2F; font-size: 13px;">다시보기 링크 (여러 개 등록 가능)</label>
+                <div id="newContentVodList" class="content-vod-list"></div>
+                <button type="button" class="content-vod-add-btn" onclick="addContentVodField()">+ 링크 추가</button>
+            </div>
+
+            <div class="admin-form-row" id="contentOgqLinksRow" style="margin-top: 12px; display:none;">
+                <label style="display: block; font-weight: 800; margin-bottom: 6px; color: #7A5A2F; font-size: 13px;">구매링크</label>
+                <div class="content-vod-list">
+                    <div class="content-vod-row">
+                        <span class="content-vod-label content-vod-fixed-label">네이버</span>
+                        <input type="text" id="newContentOgqNaverLink" class="admin-input content-vod-url" placeholder="네이버 구매링크 (https://...)">
+                    </div>
+                    <div class="content-vod-row">
+                        <span class="content-vod-label content-vod-fixed-label">SOOP</span>
+                        <input type="text" id="newContentOgqSoopLink" class="admin-input content-vod-url" placeholder="SOOP 구매링크 (https://...)">
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 12px; margin-top: 16px;">
+                <button class="admin-add-btn" type="button" onclick="saveContentItem()" id="saveContentBtn">컨텐츠 추가</button>
+                <button class="admin-add-btn" type="button" onclick="cancelContentEdit()" style="background: #e5e7eb; color: #6b7280;">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="ladderAllResultModal" class="modal">
+        <div class="modal-content" style="max-width: 420px;">
+            <h3 class="modal-title">전체 결과</h3>
+            <div id="ladderAllResultList" style="display:flex; flex-direction:column; gap:10px; max-height:60vh; overflow-y:auto; margin-bottom:16px;"></div>
+            <button class="btn btn-cancel" style="width:100%;" onclick="closeLadderAllResultModal()">닫기</button>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="modal"><div class="modal-content" style="max-width: 320px; align-items: center; text-align: center;"><h3 id="confirmMessage" class="font-black text-lg mb-6"></h3><div class="btn-group" style="width: 100%;"><button class="btn btn-cancel" onclick="closeModal('confirmModal')">취소</button><button id="confirmBtn" class="btn btn-danger">삭제</button></div></div></div>
+    
+    <div id="monthPickerModal" class="modal"><div class="modal-content" style="max-width: 380px;"><div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;"><button class="nav-btn" onclick="changePickerYear(-1)">◀</button><h3 id="pickerYearDisplay" class="font-black text-2xl m-0"></h3><button class="nav-btn" onclick="changePickerYear(1)">▶</button></div><div class="month-picker-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;"></div><button class="btn btn-cancel mt-6" onclick="closeModal('monthPickerModal')">닫기</button></div></div>
+
+    <div id="quickMemoModal" class="quick-memo-overlay" onclick="if(event.target===this) closeQuickMemo()">
+        <section class="quick-memo-window" role="dialog" aria-modal="true" aria-label="메모장">
+            <header class="quick-memo-header" onpointerdown="startQuickMemoDrag(event)"><h3>메모</h3><button type="button" class="quick-memo-close" onclick="closeQuickMemo()" aria-label="닫기">×</button></header>
+            <div id="quickMemoText" class="quick-memo-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" data-placeholder="메모를 입력하세요..." oninput="saveQuickMemo()"></div>
+            <span class="quick-memo-resize-x" onpointerdown="startQuickMemoResize(event, 'x')" aria-label="가로 크기 조절"></span>
+            <span class="quick-memo-resize-y" onpointerdown="startQuickMemoResize(event, 'y')" aria-label="세로 크기 조절"></span>
+            <span class="quick-memo-resize" onpointerdown="startQuickMemoResize(event, 'both')" aria-label="가로·세로 크기 조절"></span>
+        </section>
+    </div>
+    <div id="paintModal" class="modal">
+            <div class="modal-content paint-modal-content">
+                <div class="paint-modal-header">
+                    <div class="paint-header-actions">
+                        <button type="button" class="paint-close-btn" onclick="paintSaveImage()" aria-label="이미지로 저장" title="이미지로 저장">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>
+                        </button>
+                        <button type="button" id="paintFullscreenBtn" class="paint-close-btn" onclick="togglePaintFullscreen()" aria-label="전체 화면" title="전체 화면">⛶</button>
+                        <button class="paint-close-btn" onclick="closePaintModal()" aria-label="닫기">✕</button>
+                    </div>
+                </div>
+            <div class="paint-toolbar">
+                <input type="color" id="paintColor" value="#333333" title="색상 선택">
+                <div class="paint-color-palette" aria-label="자주 쓰는 색상">
+                    <button type="button" class="paint-color-swatch" style="--swatch-color:#000000" onclick="setPaintColor('#000000')" title="검은색" aria-label="검은색"></button>
+                    <button type="button" class="paint-color-swatch" style="--swatch-color:#ef4444" onclick="setPaintColor('#ef4444')" title="빨간색" aria-label="빨간색"></button>
+                    <button type="button" class="paint-color-swatch" style="--swatch-color:#f97316" onclick="setPaintColor('#f97316')" title="주황색" aria-label="주황색"></button>
+                    <button type="button" class="paint-color-swatch" style="--swatch-color:#3b82f6" onclick="setPaintColor('#3b82f6')" title="파란색" aria-label="파란색"></button>
+                    <button type="button" class="paint-color-swatch" style="--swatch-color:#facc15" onclick="setPaintColor('#facc15')" title="노란색" aria-label="노란색"></button>
+                    <button type="button" class="paint-color-swatch" style="--swatch-color:#22c55e" onclick="setPaintColor('#22c55e')" title="초록색" aria-label="초록색"></button>
+                    <button type="button" class="paint-color-swatch" style="--swatch-color:#a855f7" onclick="setPaintColor('#a855f7')" title="보라색" aria-label="보라색"></button>
+                </div>
+                <input type="range" id="paintSize" min="1" max="40" value="4" title="굵기">
+                <span id="paintSizeLabel">4px</span>
+                <button type="button" id="paintEraserBtn" class="paint-tool-btn" onclick="setPaintTool('eraser')" title="지우개" aria-label="지우개">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14.5 14.5 3a3 3 0 0 1 4.2 0l2.3 2.3a3 3 0 0 1 0 4.2L9.5 21H3"></path><path d="M8 21h13"></path></svg>
+                </button>
+                <button type="button" id="paintPenBtn" class="paint-tool-btn active" onclick="setPaintTool('pen')" title="펜" aria-label="펜">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11a2 2 0 0 0-3-3L5 16l-1 4z"></path><path d="M14 6l4 4"></path></svg>
+                </button>
+                <button type="button" id="paintFillBtn" class="paint-tool-btn" onclick="setPaintTool('fill')" title="색 채우기" aria-label="색 채우기">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2a2 2 0 0 0 2.8 0L19 11Z"></path><path d="m5 2 5 5"></path><path d="M2 13h15"></path><path d="M22 20c0 1.1-.9 2-2 2s-2-.9-2-2c0-1.1 2-4 2-4s2 2.9 2 4Z"></path></svg>
+                </button>
+                <button type="button" id="paintLineBtn" class="paint-tool-btn" onclick="setPaintTool('line')" title="직선" aria-label="직선">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 20 4"></path></svg>
+                </button>
+                <button type="button" id="paintArrowBtn" class="paint-tool-btn" onclick="setPaintTool('arrow')" title="화살표" aria-label="화살표">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 20 4"></path><path d="M20 4 14 4"></path><path d="M20 4 20 10"></path></svg>
+                </button>
+                <button type="button" id="paintRectBtn" class="paint-tool-btn" onclick="setPaintTool('rect')" title="사각형" aria-label="사각형">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+                </button>
+                <button type="button" id="paintCircleBtn" class="paint-tool-btn" onclick="setPaintTool('circle')" title="원" aria-label="원">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"></circle></svg>
+                </button>
+                <button type="button" id="paintStarBtn" class="paint-tool-btn" onclick="setPaintTool('star')" title="별" aria-label="별">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2c.5 1.2 1.2 3 1.9 4.7.3.2 2 .4 3.5.6 1 .1 1.3 1.1.6 1.7-1.1 1-2 1.9-2.6 2.5.2 1 .5 2.7.8 4 .2.9-.7 1.5-1.5 1l-3.2-1.9-3.2 1.9c-.8.5-1.7-.1-1.5-1 .3-1.3.6-3 .8-4-.6-.6-1.5-1.5-2.6-2.5-.7-.6-.4-1.6.6-1.7 1.5-.2 3.2-.4 3.5-.6.7-1.7 1.4-3.5 1.9-4.7.3-.7 1.4-.7 1.7 0z"></path></svg>
+                </button>
+                <button type="button" class="paint-tool-btn" onclick="paintUndo()" title="되돌리기" aria-label="되돌리기">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"></path><path d="M5 9h8a5 5 0 1 1 0 10h-2"></path></svg>
+                </button>
+                <button type="button" class="paint-tool-btn" onclick="paintClear()" title="전체 지우기" aria-label="전체 지우기">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                </button>
+            </div>
+            <div class="paint-canvas-wrap">
+                <canvas id="paintCanvas"></canvas>
+                <div id="paintCursorPreview" class="paint-cursor-preview"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="mobileMenuContainer" class="mobile-menu-container">
+        <div id="mobileMenuItems" class="mobile-menu-items">
+            <button class="mobile-menu-item active-mobile-tab" data-tab="schedule" onclick="goToSchedulePage();" title="일정" aria-label="일정"><img class="mobile-menu-icon" src="./images/icon_schedule.png" alt="일정"></button>
+            <button class="mobile-menu-item" onclick="toggleMobileUpBoard();" title="UP!" aria-label="UP!"><img class="mobile-menu-icon" src="./images/icon_up.png" alt="UP!"></button>
+            <div class="mobile-top-icons">
+                <a href="https://www.youtube.com/channel/UCQT3WjZYASqLyYcEUblKmrg" target="_blank" rel="noopener noreferrer" class="mobile-top-icon-btn" title="유튜브 채널 바로가기">
+                    <img src="./images/icon_yt.png" alt="유튜브">
+                </a>
+                <a href="https://www.youtube.com/@yukira_game" target="_blank" rel="noopener noreferrer" class="mobile-top-icon-btn" title="유키라 게임 유튜브 바로가기">
+                    <img src="./images/icon_yt2.png" alt="유키라 게임 유튜브">
+                </a>
+                <a href="https://www.sooplive.com/station/kirababy2" target="_blank" class="mobile-top-icon-btn" title="SOOP 채널 바로가기">
+                    <img src="./images/icon_soop.png" alt="SOOP">
+                </a>
+                <button id="adminBtn_mobile" class="mobile-top-icon-btn" title="관리자 로그인" onclick="promptAdmin(event)">
+                    <img class="login-icon" src="./images/icon_login.png" alt="로그인">
+                    <img src="https://stimg.sooplive.com/LOGO/ki/kirababy2/kirababy2.jpg" class="admin-profile-img" alt="관리자" style="display:none;">
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="entryPopupModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.6); z-index:9999999; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
+        <div style="background:#fff; width:90%; max-width:450px; padding:30px; border-radius:30px; box-shadow:0 10px 25px rgba(0,0,0,0.2); display:flex; flex-direction:column; max-height: 80vh;">
+            <div id="entryPopupList" style="overflow-y:auto; flex:1; padding-right:5px; margin-bottom: 15px; display:flex; flex-direction:column; gap: 10px;">
+                </div>
+            <div style="text-align: center; padding-top: 15px; border-top: 1px dashed #e2e8f0; flex-shrink:0;">
+                <button style="padding: 10px 24px; font-size: 15px; background: #ffeca2; color: white; border: none; border-radius: 30px; font-weight: 800; cursor: pointer;" onclick="document.getElementById('entryPopupModal').style.display='none'">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastMessage"></div>
+<script type="module" src="script.js?v=20261218-mobile-week-1049"></script>
+</body>
+</html>
