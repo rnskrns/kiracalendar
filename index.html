@@ -2,37 +2,15 @@
 <html lang="ko">
 <head>
     <script>
-    (function() {
-        const urlParams = new URLSearchParams(window.location.search);
-        const key = urlParams.get('key');
-        const cafeUrl = "https://cafe.naver.com/flower509/48018";
-
-        // 0. 로컬 미리보기(로컬호스트)는 키 검증 없이 그대로 통과
-        const isLocalHost = ["localhost", "127.0.0.1", "0.0.0.0", "::1"].includes(window.location.hostname);
-        if (isLocalHost) {
-            return;
-        }
-        
-        // 1. 세션 스토리지에서 인증 여부 확인 (탭을 닫으면 사라짐)
-        const isVerified = sessionStorage.getItem('danz_auth') === 'true';
-
-        // 2. 키가 있거나 이미 세션 인증이 된 경우
-        if (key === "1as542fs" || key === "danz59_nimda") {
-            sessionStorage.setItem('danz_auth', 'true'); // 세션에 인증 저장
-        } else if (!isVerified) {
-            // 키도 없고 세션 기록도 없으면 카페로 이동
-            alert("일정 확인을 위해 단즈님 팬카페를 통해 접속해 주세요.");
-            window.location.replace(cafeUrl);
-            return;
-        }
-
-        // 3. 인증 성공 시 주소창 깔끔하게 정리
-        if (window.history.replaceState) {
-            const cleanUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+        (function () {
+            const params = new URLSearchParams(window.location.search);
+            if (!params.has('key')) return;
+            params.delete('key');
+            const query = params.toString();
+            const cleanUrl = window.location.pathname + (query ? '?' + query : '') + window.location.hash;
             window.history.replaceState({}, document.title, cleanUrl);
-        }
-    })();
-</script>
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KIRA</title>
@@ -46,6 +24,7 @@
     <link rel="preload" as="image" href="./images/loading4.webp" fetchpriority="high">    
     <link rel="shortcut icon" href="./images/favicon.png" />
     <link rel="icon" href="./images/favicon.png" type="image/png">
+    <link rel="manifest" href="./manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="./images/favicon.png">
 
 <meta property="og:image" content="https://i.postimg.cc/RF7Qm9z3/danjeu-baeneo.jpg">
@@ -57,11 +36,11 @@
     <meta name="twitter:description" content="방송일정">
     <meta name="twitter:image" content="https://i.postimg.cc/RF7Qm9z3/danjeu-baeneo.jpg">
 
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#fef6e2">
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=20261218-mobile-week-1049">
+    <link rel="stylesheet" href="style.css?v=20261218-remove-entry-key">
     <style>
         body.is-loading > *:not(#loadingOverlay) {
             visibility: hidden;
@@ -547,6 +526,6 @@
     </div>
 
     <div id="toastMessage"></div>
-<script type="module" src="script.js?v=20261218-mobile-week-1049"></script>
+<script type="module" src="script.js?v=20261218-remove-entry-key"></script>
 </body>
 </html>

@@ -276,7 +276,7 @@ body {
     transition: top 0.2s ease;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1049px) {
     .container-corner-deco {
         width: 100px;
         top: -216px !important;
@@ -2682,8 +2682,8 @@ body.admin-mode #adminBtn_mobile .admin-profile-img {
     .paint-open-btn { width: 38px; height: 38px; right: 48px; }
 }
 
-@media (max-width: 767px) {
-    .paint-open-btn { display: none; }
+@media (max-width: 1049px) {
+    .paint-open-btn { display: none !important; }
 }
 
 .header-utility-btn {
