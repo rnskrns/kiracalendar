@@ -4189,13 +4189,13 @@ function renderCalendar() {
         grid.className = 'calendar-grid';
 // 기존 코드(grid.innerHTML = ...)를 찾아 아래 코드로 교체
         grid.innerHTML = `
-            <div class="day-label">월</div>
-            <div class="day-label">화</div>
-            <div class="day-label">수</div>
-            <div class="day-label">목</div>
-            <div class="day-label">금</div>
-            <div class="day-label sat">토</div>
-            <div class="day-label sun">일</div>
+            <div class="day-label">MON</div>
+            <div class="day-label">TUE</div>
+            <div class="day-label">WED</div>
+            <div class="day-label">THU</div>
+            <div class="day-label">FRI</div>
+            <div class="day-label sat">SAT</div>
+            <div class="day-label sun">SUN</div>
         `;
         const y = currentDate.getFullYear(); const m = currentDate.getMonth();
         const monthDisplay = document.getElementById('monthDisplay');
@@ -5906,6 +5906,25 @@ async function saveAllModifiedOrders() {
     modifiedDates.clear(); showToast('모든 순서가 저장되었습니다.');
 }
 
+(function enableMobileWeekSwipe() {
+    const grid = document.getElementById('calendarGrid');
+    if (!grid || grid.dataset.weekSwipeBound === 'true') return;
+    grid.dataset.weekSwipeBound = 'true';
+    let startX = 0;
+    let startY = 0;
+    grid.addEventListener('touchstart', (event) => {
+        if (window.innerWidth >= 1050 || !grid.classList.contains('weekly-view') || event.touches.length !== 1) return;
+        startX = event.touches[0].clientX;
+        startY = event.touches[0].clientY;
+    }, { passive: true });
+    grid.addEventListener('touchend', (event) => {
+        if (window.innerWidth >= 1050 || !grid.classList.contains('weekly-view') || event.changedTouches.length !== 1) return;
+        const deltaX = event.changedTouches[0].clientX - startX;
+        const deltaY = event.changedTouches[0].clientY - startY;
+        if (Math.abs(deltaX) < 60 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+        window.moveMonth(deltaX < 0 ? 1 : -1);
+    }, { passive: true });
+})();
 window.moveMonth = async function(v) {
     const isMobile = window.innerWidth < 1050;
     if (isMobile) {
