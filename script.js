@@ -4608,7 +4608,7 @@ async function updateSoopLiveStatus() {
     if (!statusLink) return;
 
     try {
-        const response = await fetch('https://chapi.sooplive.co.kr/api/danz59/station', { cache: 'no-store' });
+        const response = await fetch('https://chapi.sooplive.co.kr/api/kirababy2/station', { cache: 'no-store' });
         if (!response.ok) throw new Error('SOOP 상태 조회 실패');
 
         const data = await response.json();
@@ -4623,7 +4623,7 @@ async function updateSoopLiveStatus() {
             if (thumb && thumb.startsWith('//')) thumb = 'https:' + thumb;
             if (!thumb) thumb = `https://liveimg.sooplive.com/m/${broadNo}`; // SOOP 표준 썸네일 URL 규칙 (.com 도메인, 확장자/쿼리 없음 확인됨)
             const startedAt = resolveLiveStartedAt(data, broadNo);
-            currentSoopLiveInfo = { title, thumb, broadNo, startedAt, url: `https://play.sooplive.com/danz59/${broadNo}` };
+            currentSoopLiveInfo = { title, thumb, broadNo, startedAt, url: `https://play.sooplive.com/kirababy2/${broadNo}` };
         } else {
             currentSoopLiveInfo = null;
         }
