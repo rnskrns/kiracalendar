@@ -6075,9 +6075,20 @@ window.selectMonth = async function(m) {
     await ensureMonthsLoadedForDate(currentDate); renderCalendar(); 
 }
 
+function applyQuickMemoPermission() {
+    const editor = document.getElementById('quickMemoText');
+    if (!editor) return;
+    editor.setAttribute('contenteditable', isAdmin ? 'plaintext-only' : 'false');
+    editor.setAttribute('aria-readonly', String(!isAdmin));
+    editor.dataset.placeholder = isAdmin ? '메모를 입력하세요...' : '등록된 메모가 없습니다.';
+}
+
 function updateAdminUI() {
     // 1. 관리자 모드 바디 클래스 토글
     document.body.classList.toggle('admin-mode', isAdmin);
+
+    // 메모는 누구나 볼 수 있고, 작성은 관리자만 가능합니다.
+    applyQuickMemoPermission();
 
     // 2. 관리자 전용 버튼 제어 (클래스 토글 방식)
     const adminButtons = document.querySelectorAll('.admin-only-btn');
@@ -6592,15 +6603,17 @@ window.openQuickMemo = function() {
     const modal = document.getElementById('quickMemoModal');
     const editor = document.getElementById('quickMemoText');
     if (!modal || !editor) return;
+    applyQuickMemoPermission();
     modal.classList.add('open');
     getDoc(QUICK_MEMO_DOC).then(snapshot => {
         if (!modal.classList.contains('open')) return;
         editor.innerHTML = snapshot.exists() ? (snapshot.data().html || '') : '';
-        editor.focus();
+        if (isAdmin) editor.focus();
     }).catch(error => console.error('메모 불러오기 실패:', error));
 };
 window.closeQuickMemo = function() { document.getElementById('quickMemoModal')?.classList.remove('open'); };
 window.saveQuickMemo = function() {
+    if (!isAdmin) return;
     const editor = document.getElementById('quickMemoText');
     if (!editor) return;
     clearTimeout(quickMemoSaveTimer);
@@ -6642,3 +6655,20 @@ window.startQuickMemoDrag = function(event) {
     addEventListener('pointermove', move);
     addEventListener('pointerup', stop, { once: true });
 };
+
+// 📱 모바일: TODAY 일정이 늘어나도 헤더 장식이 TODAY 박스 위에 붙어 있도록 위치를 맞춥니다.
+(function keepDecoAboveToday() {
+    const DECO_OFFSET = 101; // TODAY 박스 윗선에서 장식 윗부분까지의 거리(px). 키우면 더 위로 올라갑니다.
+    const deco = document.querySelector('.container-corner-deco');
+    const panel = document.getElementById('todaySchedulePanel');
+    if (!deco || !panel) return;
+    const mobile = window.matchMedia('(max-width: 1049px)');
+    const update = () => {
+        if (!mobile.matches) { deco.style.removeProperty('top'); return; }
+        const gap = panel.getBoundingClientRect().top - deco.parentElement.getBoundingClientRect().top;
+        deco.style.setProperty('top', `${Math.round(gap - DECO_OFFSET)}px`, 'important');
+    };
+    new ResizeObserver(update).observe(panel);
+    window.addEventListener('resize', update);
+    update();
+})();
