@@ -5688,16 +5688,36 @@ window.savePopupManagerLink = async function () {
         return [];
     }
 
+    // 댓글 데이터에서 첨부 이미지 주소를 찾습니다. (프로필·배지·아이콘 이미지는 제외)
+    function commentImages(comment) {
+        const found = new Set();
+        const scan = (value, key) => {
+            if (/profile|badge|icon|grade/i.test(key)) return;
+            if (value && typeof value === 'object') {
+                Object.entries(value).forEach(([name, child]) => scan(child, `${key} ${name}`));
+            } else if (typeof value === 'string') {
+                (value.match(/(?:https?:)?\/\/[^\s"'<>]+?\.(?:png|jpe?g|gif|webp)(?:\?[^\s"'<>]*)?(?![\w])/gi) || [])
+                    .forEach(url => found.add(validUrl(url.startsWith('//') ? `https:${url}` : url.replace(/&amp;/g, '&'))));
+            }
+        };
+        scan(comment, '');
+        return [...found].filter(Boolean);
+    }
+
     function myCommentCard(comment, link, rank) {
-        const text = String(comment.comment || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+        const text = String(comment.comment || '').replace(/<br\s*\/?>/gi, '\n').replace(/<img[^>]*>/gi, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
+        const images = commentImages(comment).map(url => `<img src="${escapeHtml(url)}" alt="댓글 첨부 이미지" loading="lazy" onerror="this.remove()">`).join('');
         const avatar = validUrl(comment.profileImage) || 'https://profile.img.sooplive.com/LOGO/none/none/none.jpg';
         return `<div class="my-comment">
             <div class="my-comment-side"><div class="my-comment-rank">${rank}<small>위</small></div><div class="my-comment-like">${window.thumbsUpIcon(14, 'margin-right:4px;')}${Number(comment.likeCnt || 0).toLocaleString()}</div></div>
             <img class="my-comment-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.style.visibility='hidden'">
-            <a class="my-comment-body" href="${escapeHtml(link)}" target="_blank" rel="noopener">
+            <details class="my-comment-body">
+                <summary>
                 <div class="my-comment-head"><span class="my-comment-nick">${escapeHtml(comment.userNick || comment.userId || '익명')}</span><span class="my-comment-date">${escapeHtml(comment.regDate || '')}</span></div>
                 <div class="my-comment-text">${escapeHtml(text)}</div>
-            </a>
+                </summary>
+                <div class="my-comment-images">${images}</div>
+            </details>
         </div>`;
     }
 

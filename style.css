@@ -4444,3 +4444,12 @@ a.up-ranking-row { text-decoration:none; color:inherit; cursor:pointer; }
 .my-comment-rank { font-size:24px; font-weight:800; color:#4a3728; line-height:1.2; }
 .my-comment-rank small { font-size:13px; margin-left:1px; }
 @media (max-width:520px) { .my-comment { flex-wrap:nowrap; } .my-comment-side { width:52px; } .my-comment-like { width:auto; margin:0; } }
+/* 댓글을 누르면 전체 내용과 이미지 펼치기 */
+.my-comment { align-items:flex-start; }
+.my-comment-body summary { display:block; cursor:pointer; list-style:none; }
+.my-comment-body summary::-webkit-details-marker { display:none; }
+.my-comment-body summary:focus-visible { outline:2px solid #7A5A2F; outline-offset:2px; }
+.my-comment-body summary:hover .my-comment-text { text-decoration:underline; }
+.my-comment-body:hover .my-comment-text { text-decoration:none; }
+.my-comment-body[open] .my-comment-text { white-space:pre-wrap; overflow:visible; overflow-wrap:anywhere; }
+.my-comment-images img { display:block; max-width:100%; height:auto; margin-top:10px; border-radius:12px; }
