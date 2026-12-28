@@ -1249,15 +1249,31 @@ function getWeekOfMonth(date) {
 
 // ===== 게임 유형: 스팀에서 게임 이미지 자동 검색 =====
 
+// 이미지가 없는 게임은 이름이 적힌 카드 이미지를 만들어 씁니다.
+function makeGameTile(name) {
+    const text = name.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const size = Math.max(18, Math.min(44, Math.floor(420 / Math.max(name.length, 1))));
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="215"><rect width="460" height="215" fill="#41522A"/><text x="230" y="108" fill="#fff" font-family="sans-serif" font-size="${size}" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${text}</text></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}`;
+}
+
 async function searchSteamGames(query) {
-    try {
-        const res = await fetch(`/api/search-steam?query=${encodeURIComponent(query)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        return { items: data.items || [], failed: false };
-    } catch (e) {
-        return { items: [], failed: true };
-    }
+    const load = async (url) => {
+        try {
+            const res = await fetch(url);
+            return res.ok ? (await res.json()).items || [] : [];
+        } catch (e) {
+            return [];
+        }
+    };
+    const q = encodeURIComponent(query);
+    const [online, steam] = await Promise.all([load(`/api/search-online?query=${q}`), load(`/api/search-steam?query=${q}`)]);
+    const toOnline = (game, label) => ({ appid: 'online', name: game.name, image: game.image || makeGameTile(game.name), genres: '온라인 게임', reviews: '', label });
+    const items = [...online.map(game => toOnline(game, '온라인 게임')), ...steam];
+    // 목록에 없는 게임은 입력한 이름 그대로 추가할 수 있습니다.
+    const typed = query.replace(/[<>&"\\]/g, '').trim();
+    if (typed) items.push(toOnline({ name: typed }, '입력한 이름 그대로 추가'));
+    return { items, failed: false };
 }
 
 // ===== SOOP 스트리머 검색: 멤버 추가 입력창 자동완성 (/api/search-soop) =====
@@ -3874,7 +3890,7 @@ window.onDayMgrGameNameInput = function(idx, inputEl) {
                     <img src="${imgUrl}" alt="${safeName}" style="width:60px; height:auto; border-radius:6px; flex-shrink:0;">
                     <div style="display:flex; flex-direction:column; gap:2px;">
                         <span style="font-size:13px; font-weight:800; color:#4E4942;">${item.name}</span>
-                        <span style="font-size:11px; font-weight:700; color:#94a3b8;">${item.reviews || ''}</span>
+                        <span style="font-size:11px; font-weight:700; color:#94a3b8;">${item.label || item.reviews || ''}</span>
                     </div>
                 </div>
             `;
@@ -3891,7 +3907,7 @@ window.selectDayMgrSteamGame = function(idx, appid, name, image, genres, reviews
         item.gameGenres = genres || '';
         item.gameReviews = reviews || '';
         // 👇 스팀 상점 링크 추가!
-        item.gameLink = `https://store.steampowered.com/app/${appid}`; 
+        item.gameLink = appid === 'online' ? '' : `https://store.steampowered.com/app/${appid}`; 
     }
 
     const nameInput = document.getElementById(`dayMgrGameName_${idx}`);
