@@ -5687,16 +5687,17 @@ window.savePopupManagerLink = async function () {
         return [];
     }
 
-    function rankingRow(comment, rank, pinned, link) {
-        const text = String(comment.comment || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-        const shortText = text.length > 60 ? `${text.slice(0, 60)}…` : text;
+    function myCommentCard(comment, link) {
+        const text = String(comment.comment || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
         const avatar = validUrl(comment.profileImage) || 'https://profile.img.sooplive.com/LOGO/none/none/none.jpg';
-        const click = pinned && link ? `onclick="window.open('${escapeHtml(link)}', '_blank', 'noopener')" style="cursor:pointer"` : '';
-        return `<div class="up-ranking-row${pinned ? ' up-ranking-row-pinned' : ''}" ${click}>
-            <div class="up-ranking-rank">${rank}</div><img class="up-ranking-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.style.visibility='hidden'">
-            <div class="up-ranking-info"><div class="up-ranking-nick-row"><span class="up-ranking-nick">${escapeHtml(comment.userNick || comment.userId || '익명')}</span></div><div class="up-ranking-comment">${escapeHtml(shortText)}</div><div class="up-ranking-date">${escapeHtml(String(comment.regDate || '').split(' ')[0])}</div></div>
-            <div class="up-ranking-like">${window.thumbsUpIcon(14, 'margin-right:3px;')}${Number(comment.likeCnt || 0).toLocaleString()}</div>
-        </div>`;
+        return `<a class="my-comment" href="${escapeHtml(link)}" target="_blank" rel="noopener">
+            <img class="my-comment-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.style.visibility='hidden'">
+            <div class="my-comment-body">
+                <div class="my-comment-nick">${escapeHtml(comment.userNick || comment.userId || '익명')}</div>
+                <div class="my-comment-bubble">${escapeHtml(text)}</div>
+                <div class="my-comment-meta"><span>${escapeHtml(String(comment.regDate || '').split(' ')[0])}</span><span>${window.thumbsUpIcon(13, 'margin-right:3px;')}${Number(comment.likeCnt || 0).toLocaleString()}</span></div>
+            </div>
+        </a>`;
     }
 
     function centerHighlightedRanking(list) {
@@ -5710,38 +5711,20 @@ window.savePopupManagerLink = async function () {
     async function buildRanking(item) {
         const link = validUrl(item.link);
         const parsed = parseSoopPostLink(link);
-        if (!parsed) return { title: item.title || '', link, html: '<p style="text-align:center;color:#94a3b8;padding:40px 12px;">SOOP 게시글 링크를 등록하면<br>댓글 추천순 랭킹을 볼 수 있습니다.</p>' };
+        if (!parsed) return { title: item.title || '', link, html: '<p style="text-align:center;color:#94a3b8;padding:40px 12px;">SOOP 게시글 링크를 등록하면<br>내 댓글을 볼 수 있습니다.</p>' };
         const comments = await getComments(parsed.bjId, parsed.titleNo, parsed.highlightNo);
         if (!comments.length) return { title: item.title || '', link, html: '<p style="text-align:center;color:#94a3b8;padding:40px 12px;">불러올 댓글이 없습니다.</p>' };
-        // SOOP은 하이라이트 댓글을 일반 댓글 목록과 별도로 한 번 더 내려주는 경우가 있습니다.
-        // 댓글 번호가 서로 다르게 내려와도 작성자·내용·작성 시간이 같으면 하나로 합칩니다.
-        const uniqueComments = new Map();
-        comments.forEach(comment => {
-            const normalizedText = String(comment.comment || '').replace(/\s+/g, ' ').trim();
-            const duplicateKey = [comment.userId || comment.userNick || '', normalizedText, comment.regDate || ''].join('\u0000');
-            const existing = uniqueComments.get(duplicateKey);
-            const isHighlighted = Boolean(comment.isHighlight) || String(comment.pCommentNo) === String(parsed.highlightNo);
-            if (!existing || (isHighlighted && !existing.isHighlight)) {
-                uniqueComments.set(duplicateKey, isHighlighted ? { ...comment, isHighlight: true } : comment);
-            }
-        });
-        const deduplicatedComments = [...uniqueComments.values()];
-        const ordered = deduplicatedComments.sort((a, b) => Number(b.likeCnt || 0) - Number(a.likeCnt || 0) || new Date(a.regDate) - new Date(b.regDate));
-        const highlighted = ordered.find(comment => comment.isHighlight || String(comment.pCommentNo) === String(parsed.highlightNo));
-        const highlightedIndex = highlighted
-            ? ordered.findIndex(comment => String(comment.pCommentNo) === String(highlighted.pCommentNo))
-            : -1;
-        let html = '';
-        ordered.forEach((comment, index) => {
-            const isMine = highlightedIndex >= 0 && String(comment.pCommentNo) === String(highlighted.pCommentNo);
-            html += rankingRow(comment, index + 1, isMine, isMine ? link : '');
-        });
+        const mine = comments.find(comment => String(comment.pCommentNo) === String(parsed.highlightNo))
+            || comments.find(comment => comment.isHighlight);
+        const html = mine
+            ? myCommentCard(mine, link)
+            : '<p class="up-request-notice">내 댓글을 찾지 못했습니다.<br>댓글 링크가 맞는지 확인해 주세요.</p>';
         return { title: item.title || '', link, html };
     }
 
     function ensureRankingModal() {
         if (document.getElementById('upRankingModal')) return;
-        document.body.insertAdjacentHTML('beforeend', `<div id="upRankingModal" class="modal"><div class="modal-content"><div class="up-ranking-header"><div class="up-ranking-header-title">${window.thumbsUpIcon(22, 'color:#ffeca2;margin-right:6px;')}UP 랭킹</div><button class="up-ranking-close-btn" onclick="document.getElementById('upRankingModal').style.display='none'">✕</button></div><div class="up-ranking-subrow"><div class="up-ranking-subtitle" id="upRankingContentTitle"></div><button class="up-ranking-go-btn" id="upRankingGoBtn">UP하러 가기</button><button class="up-ranking-original-btn" id="upRankingOriginalBtn">원문 보기</button></div><div class="up-ranking-list" id="upRankingList"></div><div class="up-ranking-footer"><span class="up-ranking-updated" id="upRankingUpdatedAt"></span></div></div></div>`);
+        document.body.insertAdjacentHTML('beforeend', `<div id="upRankingModal" class="modal"><div class="modal-content"><div class="up-ranking-header"><div class="up-ranking-header-title">${window.thumbsUpIcon(22, 'color:#ffeca2;margin-right:6px;')}신청한 콘텐츠</div><button class="up-ranking-close-btn" onclick="document.getElementById('upRankingModal').style.display='none'">✕</button></div><div class="up-ranking-subrow"><div class="up-ranking-subtitle" id="upRankingContentTitle"></div><button class="up-ranking-go-btn" id="upRankingGoBtn">UP하러 가기</button><button class="up-ranking-original-btn" id="upRankingOriginalBtn">원문 보기</button></div><div class="up-ranking-list" id="upRankingList"></div><div class="up-ranking-footer"><span class="up-ranking-updated" id="upRankingUpdatedAt"></span></div></div></div>`);
     }
 
     // ===== SOOP 게시판 API 연동: 게시글 안의 링크를 UP 링크로 자동 등록 (읽기 전용) =====
@@ -5786,7 +5769,7 @@ window.savePopupManagerLink = async function () {
         const title = document.getElementById('upRankingContentTitle');
         const list = document.getElementById('upRankingList');
         if (title?.parentElement) title.parentElement.style.display = '';
-        modal.style.display = 'flex'; title.textContent = '불러오는 중…'; list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오는 중입니다…</p>';
+        title.parentElement.style.display = ''; modal.style.display = 'flex'; title.textContent = '불러오는 중…'; list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">내 댓글을 불러오는 중입니다…</p>';
         try {
             let ranking;
             if (collectionName === 'api') {
@@ -5803,7 +5786,7 @@ window.savePopupManagerLink = async function () {
             requestAnimationFrame(() => centerHighlightedRanking(list));
             ['upRankingGoBtn', 'upRankingOriginalBtn'].forEach(buttonId => { document.getElementById(buttonId).onclick = () => ranking.link && window.open(ranking.link, '_blank', 'noopener'); });
             document.getElementById('upRankingUpdatedAt').textContent = `실시간 업데이트: ${new Date().toLocaleString('ko-KR')}`;
-        } catch (error) { list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>'; }
+        } catch (error) { list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">내 댓글을 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>'; }
     };
 
     window.openAllUpRankings = async function (items) {
@@ -5813,16 +5796,16 @@ window.savePopupManagerLink = async function () {
         const list = document.getElementById('upRankingList');
         if (title?.parentElement) title.parentElement.style.display = 'none';
         modal.style.display = 'flex';
-        list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오는 중입니다…</p>';
+        list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">내 댓글을 불러오는 중입니다…</p>';
         try {
             if (!items.length) { list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">등록된 UP 링크가 없습니다.</p>'; return; }
             const rankings = await Promise.all(items.map(item => buildRanking(item)));
-            list.innerHTML = rankings.map((ranking, index) => `<section class="popup-up-ranking-section" style="${index ? 'border-top:2px solid #f1f5f9;padding-top:18px;margin-top:18px;' : ''}">
-                <div class="up-ranking-subrow" style="padding:0 0 12px">
+            list.innerHTML = rankings.map((ranking, index) => `<section class="popup-up-ranking-section">
+                <div class="up-ranking-subrow">
                     <div class="up-ranking-subtitle">${escapeHtml(ranking.title)}</div>
                     ${ranking.link ? `<button class="up-ranking-go-btn all-up-go-btn" data-ranking-index="${index}">UP하러 가기</button>` : ''}
                 </div>
-                <div class="up-ranking-list" style="padding:0;max-height:320px">${ranking.html}</div>
+                <div>${ranking.html}</div>
             </section>`).join('');
             list.querySelectorAll('.all-up-go-btn').forEach(button => {
                 button.onclick = () => {
@@ -5834,7 +5817,7 @@ window.savePopupManagerLink = async function () {
                 list.querySelectorAll('.up-ranking-list').forEach(centerHighlightedRanking);
             });
         } catch (error) {
-            list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>';
+            list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">내 댓글을 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>';
         }
     };
 
@@ -5859,7 +5842,7 @@ window.savePopupManagerLink = async function () {
         items.forEach(item => {
             const link = validUrl(item.link); const card = document.createElement('div');
             card.className = 'up-item-card'; card.style.cssText = 'background:#fff;border:2px solid #ffeca2;border-radius:20px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:10px;';
-            card.innerHTML = `<div style="flex:1;min-width:0;cursor:pointer"><div style="font-weight:800;color:#41522A;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.title)}</div>${item.deadline ? `<div style="font-size:11px;color:#64748b;margin-top:4px;">${escapeHtml(item.deadline)} 마감</div>` : ''}</div><button class="up-ranking-go-btn" style="padding:6px 10px;font-size:12px;" title="UP 랭킹">${window.thumbsUpIcon(13)} 랭킹</button>${(isAdmin && item.collectionName !== 'api') ? '<button style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제">×</button>' : ''}${(isAdmin && item.collectionName === 'api') ? '<button class="up-api-deadline-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:15px;" title="마감일 설정">📅</button><button class="up-api-del-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제(다시 불러오지 않음)">×</button>' : ''}`;
+            card.innerHTML = `<div style="flex:1;min-width:0;cursor:pointer"><div style="font-weight:800;color:#41522A;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.title)}</div>${item.deadline ? `<div style="font-size:11px;color:#64748b;margin-top:4px;">${escapeHtml(item.deadline)} 마감</div>` : ''}</div><button class="up-ranking-go-btn" style="padding:6px 10px;font-size:12px;" title="신청한 콘텐츠">${window.thumbsUpIcon(13)} 내 댓글</button>${(isAdmin && item.collectionName !== 'api') ? '<button style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제">×</button>' : ''}${(isAdmin && item.collectionName === 'api') ? '<button class="up-api-deadline-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:15px;" title="마감일 설정">📅</button><button class="up-api-del-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제(다시 불러오지 않음)">×</button>' : ''}`;
             card.firstElementChild.onclick = () => link && window.open(link, '_blank', 'noopener'); card.querySelector('.up-ranking-go-btn').onclick = () => window.openUpRanking(item.id, item.collectionName);
             const remove = card.lastElementChild; if (isAdmin && item.collectionName !== 'api' && remove.tagName === 'BUTTON' && !remove.classList.contains('up-ranking-go-btn')) remove.onclick = async () => { if (confirm('이 업링크를 삭제할까요?')) { await deleteDoc(doc(db, item.collectionName, item.id)); window.loadUpItems(); window.renderPopupManagerLinks?.(); } };
             if (isAdmin && item.collectionName === 'api') {
@@ -5914,18 +5897,18 @@ window.savePopupManagerLink = async function () {
         } catch (_) {}
         if (!items.length && !image) return;
         document.getElementById('upPopupModal')?.remove();
-        document.body.insertAdjacentHTML('beforeend', `<div id="upPopupModal" style="display:flex;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999999;justify-content:center;align-items:center;backdrop-filter:blur(4px)"><div style="background:#fff;width:90%;max-width:550px;padding:24px;border-radius:30px;max-height:85vh;display:flex;flex-direction:column"><div id="popupUpList" style="overflow-y:auto;flex:1">${image ? `<img src="${escapeHtml(image)}" style="width:100%;border-radius:18px;margin-bottom:16px">` : ''}${items.length ? '<div class="up-ranking-header-title" style="text-align:center;margin:4px 0 14px">UP 랭킹</div><div id="popupUpRankingBody"><p style="text-align:center;color:#94a3b8;padding:30px">불러오는 중입니다…</p></div>' : ''}</div><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding-top:14px"><button style="padding:9px 16px;font-size:13px;background:#f1f5f9;color:#64748b;border:none;border-radius:30px;font-weight:800;cursor:pointer;" onclick="closeUpPopup(1)">오늘 하루 보지 않기</button><button style="padding:9px 16px;font-size:13px;background:#f1f5f9;color:#64748b;border:none;border-radius:30px;font-weight:800;cursor:pointer;" onclick="closeUpPopup(7)">일주일간 보지 않기</button><button class="up-ranking-go-btn" onclick="closeUpPopup()">닫기</button></div></div></div>`);
+        document.body.insertAdjacentHTML('beforeend', `<div id="upPopupModal" style="display:flex;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999999;justify-content:center;align-items:center;backdrop-filter:blur(4px)"><div style="background:#fff;width:90%;max-width:550px;padding:24px;border-radius:30px;max-height:85vh;display:flex;flex-direction:column"><div id="popupUpList" style="overflow-y:auto;flex:1">${image ? `<img src="${escapeHtml(image)}" style="width:100%;border-radius:18px;margin-bottom:16px">` : ''}${items.length ? '<div class="up-ranking-header-title" style="text-align:center;margin:4px 0 14px">신청한 콘텐츠</div><div id="popupUpRankingBody"><p style="text-align:center;color:#94a3b8;padding:30px">불러오는 중입니다…</p></div>' : ''}</div><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding-top:14px"><button style="padding:9px 16px;font-size:13px;background:#f1f5f9;color:#64748b;border:none;border-radius:30px;font-weight:800;cursor:pointer;" onclick="closeUpPopup(1)">오늘 하루 보지 않기</button><button style="padding:9px 16px;font-size:13px;background:#f1f5f9;color:#64748b;border:none;border-radius:30px;font-weight:800;cursor:pointer;" onclick="closeUpPopup(7)">일주일간 보지 않기</button><button class="up-ranking-go-btn" onclick="closeUpPopup()">닫기</button></div></div></div>`);
         if (items.length) {
             const body = document.getElementById('popupUpRankingBody');
             try {
                 const rankings = await Promise.all(items.map(item => buildRanking(item)));
                 if (body) {
-                    body.innerHTML = rankings.map((ranking, index) => `<section class="popup-up-ranking-section" style="${index ? 'border-top:2px solid #f1f5f9;padding-top:18px;margin-top:18px;' : ''}">
-                        <div class="up-ranking-subrow" style="padding:0 0 12px">
+                    body.innerHTML = rankings.map((ranking, index) => `<section class="popup-up-ranking-section">
+                        <div class="up-ranking-subrow">
                             <div class="up-ranking-subtitle">${escapeHtml(ranking.title)}</div>
                             ${ranking.link ? `<button class="up-ranking-go-btn popup-up-go-btn" data-ranking-index="${index}">UP하러 가기</button>` : ''}
                         </div>
-                        <div class="up-ranking-list" style="padding:0;max-height:320px">${ranking.html}</div>
+                        <div>${ranking.html}</div>
                     </section>`).join('');
                     body.querySelectorAll('.popup-up-go-btn').forEach(button => {
                         button.onclick = () => {
@@ -5938,7 +5921,7 @@ window.savePopupManagerLink = async function () {
                     });
                 }
             } catch (_) {
-                if (body) body.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:30px">UP 랭킹을 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>';
+                if (body) body.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:30px">신청한 콘텐츠를 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>';
             }
         }
     };
@@ -6356,7 +6339,7 @@ window.openUpDirectRanking = async function() {
         
     } catch (error) {
         console.error("UP 랭킹을 불러오는 중 오류 발생:", error);
-        showToast('랭킹을 불러오지 못했습니다.');
+        showToast('신청한 콘텐츠를 불러오지 못했습니다.');
     }
 };
 

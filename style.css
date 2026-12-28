@@ -4413,3 +4413,18 @@ body.admin-mode #adminBtn_mobile .admin-profile-img {
 .up-ranking-list { min-height:0; }
 a.up-ranking-row { text-decoration:none; color:inherit; cursor:pointer; }
 .up-request-notice { display:block; margin:0; padding:24px 12px; text-align:center; color:#94a3b8; text-decoration:none; }
+
+/* 신청한 콘텐츠: 내 댓글 카드 */
+.popup-up-ranking-section { background:#fff8dc; border-radius:22px; padding:16px; margin-bottom:12px; }
+.popup-up-ranking-section .up-ranking-subrow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 0 12px; }
+.popup-up-ranking-section .up-ranking-subtitle { min-width:0; color:#41522A; white-space:normal; overflow-wrap:anywhere; }
+.popup-up-ranking-section .up-ranking-go-btn, #upRankingModal .up-ranking-go-btn { background:#41522A; color:#fff; }
+.my-comment { display:flex; gap:10px; align-items:flex-start; text-decoration:none; color:#4a3728; text-align:left; }
+.my-comment-avatar { width:40px; height:40px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+.my-comment-body { flex:1; min-width:0; }
+.my-comment-nick { font-size:13px; color:#7A5A2F; margin-bottom:5px; }
+.my-comment-bubble { background:#fff; border-radius:4px 18px 18px 18px; padding:12px 14px; font-size:14px; line-height:1.6; white-space:pre-line; overflow-wrap:anywhere; }
+.my-comment-meta { display:flex; justify-content:space-between; margin-top:6px; font-size:11px; color:#7A5A2F; }
+.my-comment:hover .my-comment-bubble { background:#fffdf4; }
+.my-comment:focus-visible { outline:3px solid #41522A; outline-offset:4px; border-radius:8px; }
+#upRankingList > .my-comment { background:#fff8dc; border-radius:22px; padding:16px; }
