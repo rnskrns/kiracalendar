@@ -1501,30 +1501,17 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('resize', positionSoopSearchBox);
 window.addEventListener('scroll', positionSoopSearchBox, true);
 
-// 이미지 주소를 직접 넣으면 그 이미지를, 비워두면 SOOP 프로필 이미지를 사용합니다.
-// 주소 형식이 올바르지 않으면 null을 반환합니다.
-function resolveMemberImg(soopId, imageUrl) {
-    if (imageUrl) {
-        try {
-            const url = new URL(imageUrl);
-            return /^https?:$/.test(url.protocol) ? url.href.replace(/'/g, '%27') : null;
-        } catch { return null; }
-    }
-    return `https://stimg.sooplive.com/LOGO/${soopId.substring(0, 2).toLowerCase()}/${soopId}/${soopId}.jpg`;
-}
-
 async function addMember() {
     const name = document.getElementById('newMemberName').value.trim();
     const soopId = document.getElementById('newMemberId').value.trim();
     if (!name) return showToast('닉네임을 입력해주세요.');
-    const imageUrl = document.getElementById('newMemberImgUrl')?.value.trim() || '';
-    if (!soopId && !imageUrl) return showToast('SOOP 아이디나 이미지 주소를 입력해주세요.');
+    if (!soopId) return showToast('SOOP 아이디를 입력해주세요.');
     if (Object.values(members).some(member => member.name.trim().toLowerCase() === name.toLowerCase())) {
         return showToast('이미 등록된 멤버입니다.');
     }
 
-    const img = resolveMemberImg(soopId, imageUrl);
-    if (!img) return showToast('이미지 주소는 http(s)://로 시작해야 합니다.');
+    const prefix = soopId.substring(0, 2).toLowerCase();
+    const img = `https://stimg.sooplive.com/LOGO/${prefix}/${soopId}/${soopId}.jpg`;
     const data = { name, img, soopId };
 
     try {
@@ -1532,8 +1519,6 @@ async function addMember() {
         await loadMembersFromFirebase();
         document.getElementById('newMemberName').value = '';
         document.getElementById('newMemberId').value = '';
-        const imageInput = document.getElementById('newMemberImgUrl');
-        if (imageInput) imageInput.value = '';
         renderMemberGroupTabs();
         renderMemberList();
         showToast(`${name} 멤버가 추가되었습니다.`);
@@ -1602,7 +1587,6 @@ function ensureMemberModal() {
                         <div class="member-manager-add-row">
                             <input type="text" id="newMemberName" placeholder="닉네임">
                             <input type="text" id="newMemberId" placeholder="SOOP ID">
-                            <input type="url" id="newMemberImgUrl" placeholder="이미지 주소 (선택)">
                             <button onclick="addMember()">추가</button>
                         </div>
                     </div>
@@ -2012,7 +1996,7 @@ function closeModal(id) {
 }
 
 function parseTimeStr(timeStr) {
-    if (!timeStr) return { ampm: '오후', hour: '', min: '' };
+    if (!timeStr) return { ampm: '오전', hour: '', min: '' };
     const [h24, m] = timeStr.split(':').map(n => parseInt(n) || 0);
     const ampm = h24 >= 12 ? '오후' : '오전';
     const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
@@ -2063,7 +2047,7 @@ async function loadMembersFromFirebase() {
     rows.forEach(data => {
         if (!data || !data.name) return;
         let soopId = data.soop_id || '';
-        if (!soopId && data.img?.includes('stimg.sooplive.com/LOGO/')) {
+        if (!soopId && data.img) {
             // img URL 구조: https://stimg.sooplive.com/LOGO/앞2자/아이디/아이디.jpg
             const parts = data.img.split('/');
             if (parts.length >= 6) soopId = parts[5];
@@ -3228,7 +3212,6 @@ function dayMgrMemberPickerHtml(idx, value = '') {
             <div id="dayMgrMemberAdd_${idx}" class="mgr-member-add-form" hidden>
                 <input type="text" id="dayMgrNewMemberName_${idx}" class="event-custom-input" placeholder="멤버 이름">
                 <input type="text" id="dayMgrNewMemberId_${idx}" class="event-custom-input" placeholder="SOOP 아이디">
-                <input type="url" id="dayMgrNewMemberImg_${idx}" class="event-custom-input" placeholder="이미지 주소 (선택)">
                 <div class="mgr-member-add-actions">
                     <button type="button" class="mgr-member-add-cancel" onclick="closeDayMgrMemberAdd(${idx})">취소</button>
                     <button type="button" class="mgr-member-add-submit" onclick="addDayMgrMember(${idx})">등록</button>
@@ -3356,15 +3339,14 @@ window.addDayMgrMember = async function(idx) {
     const soopId = idInput?.value.trim() || '';
     if (!name) return showToast('멤버 이름을 입력해주세요.');
     if (name.includes(',')) return showToast('멤버 이름에는 쉼표를 사용할 수 없습니다.');
-    const imageUrl = document.getElementById(`dayMgrNewMemberImg_${idx}`)?.value.trim() || '';
-    if (!soopId && !imageUrl) return showToast('SOOP 아이디나 이미지 주소를 입력해주세요.');
-    const img = resolveMemberImg(soopId, imageUrl);
-    if (!img) return showToast('이미지 주소는 http(s)://로 시작해야 합니다.');
+    if (!soopId) return showToast('SOOP 아이디를 입력해주세요.');
     if (Object.values(members).some(member => member.name.trim().toLowerCase() === name.toLowerCase())) return showToast('이미 등록된 멤버입니다.');
 
     const submit = document.querySelector(`#dayMgrMemberAdd_${idx} .mgr-member-add-submit`);
     if (submit) submit.disabled = true;
     try {
+        const prefix = soopId.substring(0, 2).toLowerCase();
+        const img = `https://stimg.sooplive.com/LOGO/${prefix}/${soopId}/${soopId}.jpg`;
         await upsertSharedMembers([{ name, img, soopId }]);
         await loadMembersFromFirebase();
         selectDayMgrMember(idx, encodeDayMgrMemberName(name));
@@ -3847,7 +3829,7 @@ window.addDayManagerItem = function() {
     dayManagerItems.forEach(i => i.isExpanded = false);
     dayManagerItems.push({
         id: null, title: '', detail: carriedDetail, time: '', type: '개인방송',
-        ampm: '오후', hour: '', min: '',
+        ampm: '오전', hour: '', min: '',
         startDate: dayManagerFormattedDateId, endDate: dayManagerFormattedDateId,
         members: '', teams: [], teamMode: false, noticeLink: '', imageUrl: '', gameName: '',
         isExpanded: true, isDeleted: false
@@ -4215,8 +4197,7 @@ function renderCalendar() {
             row.appendChild(dayLabel); row.appendChild(eventsDiv); grid.appendChild(row);
             
             if (dayGlobalType === '뱅온' && dayGlobalTime) {
-                dayLabel.classList.add('has-bangon');
-                dayLabel.insertAdjacentHTML('beforeend', `<div class="week-bangon-time" style="font-size:11px; color:inherit; font-weight:900; margin-top:4px;">${formatTime12h(dayGlobalTime)}</div>`);
+                dayLabel.insertAdjacentHTML('beforeend', `<div style="font-size:11px; color:inherit; font-weight:900; margin-top:4px;">${formatTime12h(dayGlobalTime)}</div>`);
             }
         }
         } else { 
@@ -4520,7 +4501,7 @@ function updateSummary() {
             // 💡 이 부분이 변경되었습니다! 개별 일정(showInfoByEvent) -> 통합 일정(showDayInfo)
             item.onclick = () => showDayInfo(dateId, todaysEvents, ev.id);
             
-            item.innerHTML = `<span style="flex: 1; text-align: left; font-weight: 800; white-space: normal; word-break: break-word;">${ev.title}</span>${ev.time ? `<span class="summary-time-badge">${formatTime12h(ev.time)}</span>` : ''}`;
+            item.innerHTML = `<span style="flex: 1; text-align: left; font-weight: 800; white-space: normal; word-break: break-word;">${ev.title}</span>${ev.time ? `<span style="font-size: 12px; font-weight: 800; opacity: 0.8; white-space: nowrap;">${formatTime12h(ev.time)}</span>` : ''}`;
             cont.appendChild(item);
         });
     } else { 
@@ -5679,11 +5660,9 @@ window.savePopupManagerLink = async function () {
     function parseSoopPostLink(link) {
         try {
             const url = new URL(link);
-            // station 주소와 ch.sooplive 형식(/아이디/post/번호)을 모두 지원합니다.
-            const match = url.pathname.match(/\/station\/([^/]+)\/post\/(\d+)/)
-                || (/(^|\.)(sooplive|afreecatv)\./.test(url.hostname) && url.pathname.match(/^\/([^/]+)\/post\/(\d+)/));
+            const match = url.pathname.match(/\/station\/([^/]+)\/post\/(\d+)/);
             if (!match) return null;
-            const highlighted = (url.hash.match(/comment_noti(\d+)/) || link.match(/comment_noti(\d+)/) || [])[1] || '0';
+            const highlighted = (url.hash.match(/comment(?:_noti)?(\d+)/) || [])[1] || '0';
             return { bjId: match[1], titleNo: match[2], highlightNo: highlighted };
         } catch (_) { return null; }
     }
@@ -5708,22 +5687,16 @@ window.savePopupManagerLink = async function () {
         return [];
     }
 
-    function rankingRow(comment, link) {
+    function rankingRow(comment, rank, pinned, link) {
         const text = String(comment.comment || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
         const shortText = text.length > 60 ? `${text.slice(0, 60)}…` : text;
         const avatar = validUrl(comment.profileImage) || 'https://profile.img.sooplive.com/LOGO/none/none/none.jpg';
-        return `<a class="up-ranking-row up-ranking-row-pinned" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">
-            <img class="up-ranking-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.style.visibility='hidden'">
+        const click = pinned && link ? `onclick="window.open('${escapeHtml(link)}', '_blank', 'noopener')" style="cursor:pointer"` : '';
+        return `<div class="up-ranking-row${pinned ? ' up-ranking-row-pinned' : ''}" ${click}>
+            <div class="up-ranking-rank">${rank}</div><img class="up-ranking-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.style.visibility='hidden'">
             <div class="up-ranking-info"><div class="up-ranking-nick-row"><span class="up-ranking-nick">${escapeHtml(comment.userNick || comment.userId || '익명')}</span></div><div class="up-ranking-comment">${escapeHtml(shortText)}</div><div class="up-ranking-date">${escapeHtml(String(comment.regDate || '').split(' ')[0])}</div></div>
             <div class="up-ranking-like">${window.thumbsUpIcon(14, 'margin-right:3px;')}${Number(comment.likeCnt || 0).toLocaleString()}</div>
-        </a>`;
-    }
-
-    // 하이라이트 댓글이 없을 때도 눌러서 게시글로 갈 수 있게 합니다.
-    function rankingNotice(message, link) {
-        return link
-            ? `<a class="up-request-notice" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${message}<br>눌러서 게시글 보기 ↗</a>`
-            : `<p class="up-request-notice">${message}</p>`;
+        </div>`;
     }
 
     function centerHighlightedRanking(list) {
@@ -5737,9 +5710,9 @@ window.savePopupManagerLink = async function () {
     async function buildRanking(item) {
         const link = validUrl(item.link);
         const parsed = parseSoopPostLink(link);
-        if (!parsed) return { title: item.title || '', link, html: rankingNotice('하이라이트 댓글 링크가 아닙니다.', link) };
+        if (!parsed) return { title: item.title || '', link, html: '<p style="text-align:center;color:#94a3b8;padding:40px 12px;">SOOP 게시글 링크를 등록하면<br>댓글 추천순 랭킹을 볼 수 있습니다.</p>' };
         const comments = await getComments(parsed.bjId, parsed.titleNo, parsed.highlightNo);
-        if (!comments.length) return { title: item.title || '', link, html: rankingNotice('댓글을 불러오지 못했습니다.', link) };
+        if (!comments.length) return { title: item.title || '', link, html: '<p style="text-align:center;color:#94a3b8;padding:40px 12px;">불러올 댓글이 없습니다.</p>' };
         // SOOP은 하이라이트 댓글을 일반 댓글 목록과 별도로 한 번 더 내려주는 경우가 있습니다.
         // 댓글 번호가 서로 다르게 내려와도 작성자·내용·작성 시간이 같으면 하나로 합칩니다.
         const uniqueComments = new Map();
@@ -5753,14 +5726,22 @@ window.savePopupManagerLink = async function () {
             }
         });
         const deduplicatedComments = [...uniqueComments.values()];
-        const highlighted = deduplicatedComments.find(comment => comment.isHighlight || String(comment.pCommentNo) === String(parsed.highlightNo));
-        const html = highlighted ? rankingRow(highlighted, link) : rankingNotice('하이라이트 댓글이 없습니다.', link);
+        const ordered = deduplicatedComments.sort((a, b) => Number(b.likeCnt || 0) - Number(a.likeCnt || 0) || new Date(a.regDate) - new Date(b.regDate));
+        const highlighted = ordered.find(comment => comment.isHighlight || String(comment.pCommentNo) === String(parsed.highlightNo));
+        const highlightedIndex = highlighted
+            ? ordered.findIndex(comment => String(comment.pCommentNo) === String(highlighted.pCommentNo))
+            : -1;
+        let html = '';
+        ordered.forEach((comment, index) => {
+            const isMine = highlightedIndex >= 0 && String(comment.pCommentNo) === String(highlighted.pCommentNo);
+            html += rankingRow(comment, index + 1, isMine, isMine ? link : '');
+        });
         return { title: item.title || '', link, html };
     }
 
     function ensureRankingModal() {
         if (document.getElementById('upRankingModal')) return;
-        document.body.insertAdjacentHTML('beforeend', `<div id="upRankingModal" class="modal"><div class="modal-content"><div class="up-ranking-header"><div class="up-ranking-header-title">${window.thumbsUpIcon(22, 'color:#ffeca2;margin-right:6px;')}신청한 콘텐츠</div><button class="up-ranking-close-btn" onclick="document.getElementById('upRankingModal').style.display='none'">✕</button></div><div class="up-ranking-subrow"><div class="up-ranking-subtitle" id="upRankingContentTitle"></div><button class="up-ranking-go-btn" id="upRankingGoBtn">UP하러 가기</button><button class="up-ranking-original-btn" id="upRankingOriginalBtn">원문 보기</button></div><div class="up-ranking-list" id="upRankingList"></div><div class="up-ranking-footer"><span class="up-ranking-updated" id="upRankingUpdatedAt"></span></div></div></div>`);
+        document.body.insertAdjacentHTML('beforeend', `<div id="upRankingModal" class="modal"><div class="modal-content"><div class="up-ranking-header"><div class="up-ranking-header-title">${window.thumbsUpIcon(22, 'color:#ffeca2;margin-right:6px;')}UP 랭킹</div><button class="up-ranking-close-btn" onclick="document.getElementById('upRankingModal').style.display='none'">✕</button></div><div class="up-ranking-subrow"><div class="up-ranking-subtitle" id="upRankingContentTitle"></div><button class="up-ranking-go-btn" id="upRankingGoBtn">UP하러 가기</button><button class="up-ranking-original-btn" id="upRankingOriginalBtn">원문 보기</button></div><div class="up-ranking-list" id="upRankingList"></div><div class="up-ranking-footer"><span class="up-ranking-updated" id="upRankingUpdatedAt"></span></div></div></div>`);
     }
 
     // ===== SOOP 게시판 API 연동: 게시글 안의 링크를 UP 링크로 자동 등록 (읽기 전용) =====
@@ -5805,7 +5786,7 @@ window.savePopupManagerLink = async function () {
         const title = document.getElementById('upRankingContentTitle');
         const list = document.getElementById('upRankingList');
         if (title?.parentElement) title.parentElement.style.display = '';
-        modal.style.display = 'flex'; title.textContent = '불러오는 중…'; list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">불러오는 중입니다…</p>';
+        modal.style.display = 'flex'; title.textContent = '불러오는 중…'; list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오는 중입니다…</p>';
         try {
             let ranking;
             if (collectionName === 'api') {
@@ -5822,7 +5803,7 @@ window.savePopupManagerLink = async function () {
             requestAnimationFrame(() => centerHighlightedRanking(list));
             ['upRankingGoBtn', 'upRankingOriginalBtn'].forEach(buttonId => { document.getElementById(buttonId).onclick = () => ranking.link && window.open(ranking.link, '_blank', 'noopener'); });
             document.getElementById('upRankingUpdatedAt').textContent = `실시간 업데이트: ${new Date().toLocaleString('ko-KR')}`;
-        } catch (error) { list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">신청한 콘텐츠를 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>'; }
+        } catch (error) { list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>'; }
     };
 
     window.openAllUpRankings = async function (items) {
@@ -5832,7 +5813,7 @@ window.savePopupManagerLink = async function () {
         const list = document.getElementById('upRankingList');
         if (title?.parentElement) title.parentElement.style.display = 'none';
         modal.style.display = 'flex';
-        list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">불러오는 중입니다…</p>';
+        list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오는 중입니다…</p>';
         try {
             if (!items.length) { list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">등록된 UP 링크가 없습니다.</p>'; return; }
             const rankings = await Promise.all(items.map(item => buildRanking(item)));
@@ -5853,7 +5834,7 @@ window.savePopupManagerLink = async function () {
                 list.querySelectorAll('.up-ranking-list').forEach(centerHighlightedRanking);
             });
         } catch (error) {
-            list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">신청한 콘텐츠를 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>';
+            list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>';
         }
     };
 
@@ -5878,7 +5859,7 @@ window.savePopupManagerLink = async function () {
         items.forEach(item => {
             const link = validUrl(item.link); const card = document.createElement('div');
             card.className = 'up-item-card'; card.style.cssText = 'background:#fff;border:2px solid #ffeca2;border-radius:20px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:10px;';
-            card.innerHTML = `<div style="flex:1;min-width:0;cursor:pointer"><div style="font-weight:800;color:#41522A;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.title)}</div>${item.deadline ? `<div style="font-size:11px;color:#64748b;margin-top:4px;">${escapeHtml(item.deadline)} 마감</div>` : ''}</div><button class="up-ranking-go-btn" style="padding:6px 10px;font-size:12px;" title="신청한 콘텐츠">${window.thumbsUpIcon(13)} 신청글</button>${(isAdmin && item.collectionName !== 'api') ? '<button style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제">×</button>' : ''}${(isAdmin && item.collectionName === 'api') ? '<button class="up-api-deadline-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:15px;" title="마감일 설정">📅</button><button class="up-api-del-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제(다시 불러오지 않음)">×</button>' : ''}`;
+            card.innerHTML = `<div style="flex:1;min-width:0;cursor:pointer"><div style="font-weight:800;color:#41522A;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.title)}</div>${item.deadline ? `<div style="font-size:11px;color:#64748b;margin-top:4px;">${escapeHtml(item.deadline)} 마감</div>` : ''}</div><button class="up-ranking-go-btn" style="padding:6px 10px;font-size:12px;" title="UP 랭킹">${window.thumbsUpIcon(13)} 랭킹</button>${(isAdmin && item.collectionName !== 'api') ? '<button style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제">×</button>' : ''}${(isAdmin && item.collectionName === 'api') ? '<button class="up-api-deadline-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:15px;" title="마감일 설정">📅</button><button class="up-api-del-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제(다시 불러오지 않음)">×</button>' : ''}`;
             card.firstElementChild.onclick = () => link && window.open(link, '_blank', 'noopener'); card.querySelector('.up-ranking-go-btn').onclick = () => window.openUpRanking(item.id, item.collectionName);
             const remove = card.lastElementChild; if (isAdmin && item.collectionName !== 'api' && remove.tagName === 'BUTTON' && !remove.classList.contains('up-ranking-go-btn')) remove.onclick = async () => { if (confirm('이 업링크를 삭제할까요?')) { await deleteDoc(doc(db, item.collectionName, item.id)); window.loadUpItems(); window.renderPopupManagerLinks?.(); } };
             if (isAdmin && item.collectionName === 'api') {
@@ -5933,7 +5914,7 @@ window.savePopupManagerLink = async function () {
         } catch (_) {}
         if (!items.length && !image) return;
         document.getElementById('upPopupModal')?.remove();
-        document.body.insertAdjacentHTML('beforeend', `<div id="upPopupModal" style="display:flex;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999999;justify-content:center;align-items:center;backdrop-filter:blur(4px)"><div style="background:#fff;width:90%;max-width:550px;padding:24px;border-radius:30px;max-height:85vh;display:flex;flex-direction:column"><div id="popupUpList" style="overflow-y:auto;flex:1">${image ? `<img src="${escapeHtml(image)}" style="width:100%;border-radius:18px;margin-bottom:16px">` : ''}${items.length ? '<div class="up-ranking-header-title" style="text-align:center;margin:4px 0 14px">신청한 콘텐츠</div><div id="popupUpRankingBody"><p style="text-align:center;color:#94a3b8;padding:30px">불러오는 중입니다…</p></div>' : ''}</div><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding-top:14px"><button style="padding:9px 16px;font-size:13px;background:#f1f5f9;color:#64748b;border:none;border-radius:30px;font-weight:800;cursor:pointer;" onclick="closeUpPopup(1)">오늘 하루 보지 않기</button><button style="padding:9px 16px;font-size:13px;background:#f1f5f9;color:#64748b;border:none;border-radius:30px;font-weight:800;cursor:pointer;" onclick="closeUpPopup(7)">일주일간 보지 않기</button><button class="up-ranking-go-btn" onclick="closeUpPopup()">닫기</button></div></div></div>`);
+        document.body.insertAdjacentHTML('beforeend', `<div id="upPopupModal" style="display:flex;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999999;justify-content:center;align-items:center;backdrop-filter:blur(4px)"><div style="background:#fff;width:90%;max-width:550px;padding:24px;border-radius:30px;max-height:85vh;display:flex;flex-direction:column"><div id="popupUpList" style="overflow-y:auto;flex:1">${image ? `<img src="${escapeHtml(image)}" style="width:100%;border-radius:18px;margin-bottom:16px">` : ''}${items.length ? '<div class="up-ranking-header-title" style="text-align:center;margin:4px 0 14px">UP 랭킹</div><div id="popupUpRankingBody"><p style="text-align:center;color:#94a3b8;padding:30px">불러오는 중입니다…</p></div>' : ''}</div><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding-top:14px"><button style="padding:9px 16px;font-size:13px;background:#f1f5f9;color:#64748b;border:none;border-radius:30px;font-weight:800;cursor:pointer;" onclick="closeUpPopup(1)">오늘 하루 보지 않기</button><button style="padding:9px 16px;font-size:13px;background:#f1f5f9;color:#64748b;border:none;border-radius:30px;font-weight:800;cursor:pointer;" onclick="closeUpPopup(7)">일주일간 보지 않기</button><button class="up-ranking-go-btn" onclick="closeUpPopup()">닫기</button></div></div></div>`);
         if (items.length) {
             const body = document.getElementById('popupUpRankingBody');
             try {
@@ -5957,7 +5938,7 @@ window.savePopupManagerLink = async function () {
                     });
                 }
             } catch (_) {
-                if (body) body.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:30px">신청한 콘텐츠를 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>';
+                if (body) body.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:30px">UP 랭킹을 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>';
             }
         }
     };
@@ -6374,8 +6355,8 @@ window.openUpDirectRanking = async function() {
         window.openAllUpRankings(items); // 없어도 모달을 열어 '없음' 안내를 보여줌
         
     } catch (error) {
-        console.error("신청한 콘텐츠를 불러오는 중 오류 발생:", error);
-        showToast('신청한 콘텐츠를 불러오지 못했습니다.');
+        console.error("UP 랭킹을 불러오는 중 오류 발생:", error);
+        showToast('랭킹을 불러오지 못했습니다.');
     }
 };
 
@@ -6393,61 +6374,6 @@ function ensureDayInfoModal() {
         </div>
     </div>`;
     document.body.insertAdjacentHTML('beforeend', html);
-}
-
-// 🎮 같은 게임이 등록된 일정을 카드 목록으로 보여줍니다.
-async function openGameSchedules(gameName) {
-    const normalize = (value) => String(value || '').replace(/\s+/g, '').toLowerCase();
-
-    document.getElementById('gameScheduleModal')?.remove();
-    document.body.insertAdjacentHTML('beforeend', `
-    <div id="gameScheduleModal">
-        <div class="game-schedule-box">
-            <h3>${escapeDayMgrHtml(gameName)}</h3>
-            <div class="game-schedule-grid"><div class="gallery-empty-msg">불러오는 중...</div></div>
-            <button type="button" class="game-schedule-close">닫기</button>
-        </div>
-    </div>`);
-    const modal = document.getElementById('gameScheduleModal');
-    const grid = modal.querySelector('.game-schedule-grid');
-    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
-    modal.querySelector('.game-schedule-close').onclick = () => modal.remove();
-
-    try {
-        if (!searchAllEventsCache) {
-            const snapshot = await getDocs(collection(db, 'events'));
-            searchAllEventsCache = snapshot.docs.map(docSnap => ({ ...docSnap.data(), id: docSnap.id }));
-        }
-    } catch (error) {
-        console.error('게임 일정 조회 실패:', error);
-        grid.innerHTML = '<div class="gallery-empty-msg">일정을 불러오지 못했습니다.</div>';
-        return;
-    }
-
-    const dateKey = (ev) => String(ev.startDate || ev.dateId || '').split('-').map(part => part.padStart(2, '0')).join('-');
-    const results = searchAllEventsCache
-        .filter(ev => normalize(ev.gameName) === normalize(gameName) && ev.title !== '일정미정')
-        .sort((a, b) => dateKey(b).localeCompare(dateKey(a)));
-
-    grid.innerHTML = results.length ? '' : '<div class="gallery-empty-msg">등록된 일정이 없습니다.</div>';
-    results.forEach(ev => {
-        const thumb = ev.imageUrl || ev.gameImage || '';
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'gallery-card';
-        card.innerHTML = `
-            <div class="gallery-card-thumb">${thumb ? `<img src="${escapeDayMgrHtml(thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>
-            <div class="gallery-card-body">
-                <span class="gallery-card-date">${dateKey(ev).replace(/-/g, '.')}</span>
-                <div class="gallery-card-title">${escapeDayMgrHtml(ev.title || '')}</div>
-            </div>`;
-        card.onclick = (e) => {
-            e.stopPropagation();
-            modal.remove();
-            window.jumpToSearchResult(dateKey(ev), ev.id);
-        };
-        grid.appendChild(card);
-    });
 }
 
 window.showDayInfo = async function(dateId, dayEvents, selectedEventId = null) {
@@ -6535,10 +6461,12 @@ window.showDayInfo = async function(dateId, dayEvents, selectedEventId = null) {
                     .replace(/Very Negative/ig, "매우 부정적")
                     .replace(/Overwhelmingly Negative/ig, "압도적으로 부정적")
                     .replace(/Negative/ig, "부정적");
+                // 2. 스팀 링크 이동 이벤트
+                const clickAttr = ev.gameLink ? `onclick="window.open('${ev.gameLink}', '_blank')"` : '';
 
                 // 3. 이모지를 뺀 깔끔한 가로형 리스트 UI 구성
                 gameCardHtml = `
-                    <div class="info-game-card" role="button" tabindex="0" title="이 게임의 다른 일정 보기">
+                    <div class="info-game-card" ${clickAttr}>
                         <!-- 왼쪽 게임 이미지 -->
                         <img class="info-game-card-img" src="${ev.gameImage}">
 
@@ -6552,7 +6480,7 @@ window.showDayInfo = async function(dateId, dayEvents, selectedEventId = null) {
                         </div>
 
                         <!-- 우측 끝 Steam 뱃지 -->
-                        ${ev.gameLink ? `<a class="info-game-card-steam" href="${escapeDayMgrHtml(ev.gameLink)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Steam ↗</a>` : ''}
+                        ${ev.gameLink ? `<span class="info-game-card-steam">Steam ↗</span>` : ''}
                     </div>
                 `;
             }
@@ -6584,12 +6512,6 @@ window.showDayInfo = async function(dateId, dayEvents, selectedEventId = null) {
                 </div>
             `;
             
-            const gameCard = cardWrapper.querySelector('.info-game-card');
-            if (gameCard) {
-                gameCard.onclick = () => openGameSchedules(ev.gameName);
-                gameCard.onkeydown = (e) => { if (e.key === 'Enter' && e.target === gameCard) openGameSchedules(ev.gameName); };
-            }
-
             list.appendChild(cardWrapper);
             cardWrappers.push(cardWrapper);
         });
