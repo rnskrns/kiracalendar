@@ -2982,11 +2982,12 @@ function loadDirectoryData() {
 
 function scheduleDeferredDataLoad() {
     const load = async () => {
+        // 입장 팝업은 달력·멤버 데이터를 기다리지 않고 바로 띄웁니다.
+        window.checkAndShowPopup?.().catch(error => console.error('입장 팝업 오류:', error));
         await loadDirectoryData();
         renderCalendar();
         await Promise.allSettled([
-            window.loadUpItems?.(),
-            window.checkAndShowPopup?.()
+            window.loadUpItems?.()
         ]);
     };
 
@@ -5687,11 +5688,11 @@ window.savePopupManagerLink = async function () {
         return [];
     }
 
-    function myCommentCard(comment, link) {
+    function myCommentCard(comment, link, rank) {
         const text = String(comment.comment || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
         const avatar = validUrl(comment.profileImage) || 'https://profile.img.sooplive.com/LOGO/none/none/none.jpg';
         return `<div class="my-comment">
-            <div class="my-comment-like">${window.thumbsUpIcon(14, 'margin-right:4px;')}${Number(comment.likeCnt || 0).toLocaleString()}</div>
+            <div class="my-comment-side"><div class="my-comment-rank">${rank}<small>위</small></div><div class="my-comment-like">${window.thumbsUpIcon(14, 'margin-right:4px;')}${Number(comment.likeCnt || 0).toLocaleString()}</div></div>
             <img class="my-comment-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.style.visibility='hidden'">
             <a class="my-comment-body" href="${escapeHtml(link)}" target="_blank" rel="noopener">
                 <div class="my-comment-head"><span class="my-comment-nick">${escapeHtml(comment.userNick || comment.userId || '익명')}</span><span class="my-comment-date">${escapeHtml(comment.regDate || '')}</span></div>
@@ -5714,10 +5715,18 @@ window.savePopupManagerLink = async function () {
         if (!parsed) return { title: item.title || '', link, html: '<p style="text-align:center;color:#94a3b8;padding:40px 12px;">SOOP 게시글 링크를 등록하면<br>내 댓글을 볼 수 있습니다.</p>' };
         const comments = await getComments(parsed.bjId, parsed.titleNo, parsed.highlightNo);
         if (!comments.length) return { title: item.title || '', link, html: '<p style="text-align:center;color:#94a3b8;padding:40px 12px;">불러올 댓글이 없습니다.</p>' };
-        const mine = comments.find(comment => String(comment.pCommentNo) === String(parsed.highlightNo))
-            || comments.find(comment => comment.isHighlight);
+        // 같은 댓글이 하이라이트로 한 번 더 내려오면 하나만 셉니다.
+        const unique = new Map();
+        comments.forEach(comment => {
+            const key = [comment.userId || comment.userNick || '', String(comment.comment || '').replace(/\s+/g, ' ').trim(), comment.regDate || ''].join('\u0000');
+            const isMine = Boolean(comment.isHighlight) || String(comment.pCommentNo) === String(parsed.highlightNo);
+            if (!unique.has(key) || isMine) unique.set(key, isMine ? { ...comment, isHighlight: true } : comment);
+        });
+        const ordered = [...unique.values()].sort((a, b) => Number(b.likeCnt || 0) - Number(a.likeCnt || 0) || new Date(a.regDate) - new Date(b.regDate));
+        const mine = ordered.find(comment => String(comment.pCommentNo) === String(parsed.highlightNo))
+            || ordered.find(comment => comment.isHighlight);
         const html = mine
-            ? myCommentCard(mine, link)
+            ? myCommentCard(mine, link, ordered.indexOf(mine) + 1)
             : '<p class="up-request-notice">내 댓글을 찾지 못했습니다.<br>댓글 링크가 맞는지 확인해 주세요.</p>';
         return { title: item.title || '', link, html };
     }
