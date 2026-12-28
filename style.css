@@ -4414,17 +4414,27 @@ body.admin-mode #adminBtn_mobile .admin-profile-img {
 a.up-ranking-row { text-decoration:none; color:inherit; cursor:pointer; }
 .up-request-notice { display:block; margin:0; padding:24px 12px; text-align:center; color:#94a3b8; text-decoration:none; }
 
-/* 신청한 콘텐츠: 내 댓글 카드 */
-.popup-up-ranking-section { background:#fff8dc; border-radius:22px; padding:16px; margin-bottom:12px; }
-.popup-up-ranking-section .up-ranking-subrow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 0 12px; }
-.popup-up-ranking-section .up-ranking-subtitle { min-width:0; color:#41522A; white-space:normal; overflow-wrap:anywhere; }
-.popup-up-ranking-section .up-ranking-go-btn, #upRankingModal .up-ranking-go-btn { background:#41522A; color:#fff; }
-.my-comment { display:flex; gap:10px; align-items:flex-start; text-decoration:none; color:#4a3728; text-align:left; }
-.my-comment-avatar { width:40px; height:40px; border-radius:50%; object-fit:cover; flex-shrink:0; }
-.my-comment-body { flex:1; min-width:0; }
-.my-comment-nick { font-size:13px; color:#7A5A2F; margin-bottom:5px; }
-.my-comment-bubble { background:#fff; border-radius:4px 18px 18px 18px; padding:12px 14px; font-size:14px; line-height:1.6; white-space:pre-line; overflow-wrap:anywhere; }
-.my-comment-meta { display:flex; justify-content:space-between; margin-top:6px; font-size:11px; color:#7A5A2F; }
-.my-comment:hover .my-comment-bubble { background:#fffdf4; }
-.my-comment:focus-visible { outline:3px solid #41522A; outline-offset:4px; border-radius:8px; }
-#upRankingList > .my-comment { background:#fff8dc; border-radius:22px; padding:16px; }
+/* 신청한 콘텐츠: 내 댓글 한 줄 (어두운 목록형) */
+#upRankingModal .modal-content { max-width:920px; background:#1c1d1f; }
+#upPopupModal > div { max-width:920px !important; background:#1c1d1f !important; }
+#upRankingModal .up-ranking-header-title, #upPopupModal .up-ranking-header-title,
+#upRankingModal .up-ranking-close-btn { color:#f1f2f3; }
+#upRankingModal .up-ranking-updated { color:#8b8f94; }
+#upRankingModal .up-ranking-subtitle, #upPopupModal .up-ranking-subtitle { color:#f1f2f3; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.popup-up-ranking-section { margin-bottom:18px; }
+.popup-up-ranking-section .up-ranking-subrow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 0 8px; }
+.my-comment { display:flex; align-items:center; gap:14px; padding:16px 4px; border-top:1px solid #3a3c40; border-bottom:1px solid #3a3c40; text-align:left; }
+.my-comment-like { width:64px; flex-shrink:0; text-align:center; font-size:13px; color:#a5a9ae; }
+.my-comment-avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; flex-shrink:0; }
+.my-comment-body { flex:1; min-width:0; text-decoration:none; color:#e4e6e8; }
+.my-comment-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin-bottom:4px; }
+.my-comment-nick { font-size:14px; font-weight:700; color:#fff; }
+.my-comment-date { font-size:12px; color:#8b8f94; }
+.my-comment-text { font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.my-comment-body:hover .my-comment-text { text-decoration:underline; }
+.my-comment-body:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+@media (max-width:520px) {
+    .my-comment { gap:8px; flex-wrap:wrap; }
+    .my-comment-like { width:auto; order:3; margin-right:auto; }
+    .my-comment-avatar { width:36px; height:36px; }
+}

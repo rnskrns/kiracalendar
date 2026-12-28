@@ -5688,16 +5688,16 @@ window.savePopupManagerLink = async function () {
     }
 
     function myCommentCard(comment, link) {
-        const text = String(comment.comment || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
+        const text = String(comment.comment || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
         const avatar = validUrl(comment.profileImage) || 'https://profile.img.sooplive.com/LOGO/none/none/none.jpg';
-        return `<a class="my-comment" href="${escapeHtml(link)}" target="_blank" rel="noopener">
+        return `<div class="my-comment">
+            <div class="my-comment-like">${window.thumbsUpIcon(14, 'margin-right:4px;')}${Number(comment.likeCnt || 0).toLocaleString()}</div>
             <img class="my-comment-avatar" src="${escapeHtml(avatar)}" alt="" onerror="this.style.visibility='hidden'">
-            <div class="my-comment-body">
-                <div class="my-comment-nick">${escapeHtml(comment.userNick || comment.userId || '익명')}</div>
-                <div class="my-comment-bubble">${escapeHtml(text)}</div>
-                <div class="my-comment-meta"><span>${escapeHtml(String(comment.regDate || '').split(' ')[0])}</span><span>${window.thumbsUpIcon(13, 'margin-right:3px;')}${Number(comment.likeCnt || 0).toLocaleString()}</span></div>
-            </div>
-        </a>`;
+            <a class="my-comment-body" href="${escapeHtml(link)}" target="_blank" rel="noopener">
+                <div class="my-comment-head"><span class="my-comment-nick">${escapeHtml(comment.userNick || comment.userId || '익명')}</span><span class="my-comment-date">${escapeHtml(comment.regDate || '')}</span></div>
+                <div class="my-comment-text">${escapeHtml(text)}</div>
+            </a>
+        </div>`;
     }
 
     function centerHighlightedRanking(list) {
