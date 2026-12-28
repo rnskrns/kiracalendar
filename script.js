@@ -5461,9 +5461,11 @@ window.deletePopupImage = async function() {
 
 // --- 새롭게 정리된 업링크 관리 함수들 ---
 let editingPopupManagerLinkId = null;
+let editingPopupManagerLinkSource = 'manual';
 
 window.cancelPopupManagerLinkEdit = function () {
     editingPopupManagerLinkId = null;
+    editingPopupManagerLinkSource = 'manual';
     const titleInput = document.getElementById('popupUpTitle');
     const linkInput = document.getElementById('popupUpLink');
     const deadlineInput = document.getElementById('popupUpDeadline');
@@ -5476,9 +5478,10 @@ window.cancelPopupManagerLinkEdit = function () {
     if (cancelBtn) cancelBtn.style.display = 'none';
 };
 
-window.editPopupManagerLink = function (id, title, link, deadline = '') {
+window.editPopupManagerLink = function (id, title, link, deadline = '', source = 'manual') {
     if (!isAdmin) return;
     editingPopupManagerLinkId = id;
+    editingPopupManagerLinkSource = source;
     document.getElementById('popupUpTitle').value = title || '';
     document.getElementById('popupUpLink').value = link || '';
     document.getElementById('popupUpDeadline').value = deadline || '';
@@ -5490,62 +5493,92 @@ window.editPopupManagerLink = function (id, title, link, deadline = '') {
 window.renderPopupManagerLinks = async function () {
     const list = document.getElementById('popupManagerLinkList'); if (!list) return;
     const escapeHtml = (val = '') => String(val).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    
-    const snapshot = await getDocs(collection(db, 'uplink')); 
-    const rows = [];
-    
-    // 오늘 날짜 구하기 (마감일 비교용)
+
     const todayLocal = new Date();
     todayLocal.setHours(0, 0, 0, 0);
     const todayStr = `${todayLocal.getFullYear()}-${String(todayLocal.getMonth() + 1).padStart(2, '0')}-${String(todayLocal.getDate()).padStart(2, '0')}`;
-    
+
+    // 1) 직접 등록한 업링크
+    const snapshot = await getDocs(collection(db, 'uplink'));
+    const rows = [];
     const expiredIds = [];
     snapshot.forEach(row => {
         const data = row.data();
-        // 마감 기한이 존재하고, 오늘 날짜보다 과거라면 목록에 추가하지 않고 삭제 대상으로 표시
-        if (data.deadline && data.deadline < todayStr) {
-            expiredIds.push(row.id);
-            return;
-        }
-        
-        rows.push({ id: row.id, ...data });
-    }); 
-
-    // 마감 지난 업링크는 DB에서도 자동 삭제합니다. (관리자 권한 필요)
+        if (data.deadline && data.deadline < todayStr) { expiredIds.push(row.id); return; }
+        rows.push({ id: row.id, source: 'manual', ...data });
+    });
     if (isAdmin && expiredIds.length) {
         Promise.all(expiredIds.map(id => deleteDoc(doc(db, 'uplink', id)).catch(() => {}))).catch(() => {});
     }
-    
-    // 마감일이 빠른 순으로 정렬
+
+    // 2) API로 불러온 링크 (+ 마감일/삭제 override 적용)
+    try {
+        const apiItems = await window.fetchApiUpItems();
+        const overrides = {};
+        try {
+            (await getDocs(collection(db, 'up_api_overrides'))).forEach(r => { overrides[r.id] = r.data(); });
+        } catch (_) {}
+        (apiItems || []).forEach(item => {
+            const ov = overrides[item.id] || {};
+            if (ov.deleted) return;
+            const deadline = ov.deadline || item.deadline || '';
+            if (deadline && deadline < todayStr) return;
+            rows.push({ ...item, title: ov.title || item.title, link: ov.link || item.link, deadline, source: 'api' });
+        });
+    } catch (_) {}
+
     rows.sort((a, b) => (a.deadline || '9999-12-31').localeCompare(b.deadline || '9999-12-31'));
-    
+
     list.innerHTML = rows.length ? '' : '<p style="color:#94a3b8;font-size:13px;text-align:center;margin-top:10px;">등록된 링크가 없습니다.</p>';
-    
-    rows.forEach(row => { 
-        const item = document.createElement('div'); 
-        item.style.cssText = 'display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid #ffeca2;border-radius:6px;margin-bottom:8px;font-size:13px;background:#ffeca2;'; 
-        
-        // 마감일이 있으면 제목 옆에 작게 표시해 줍니다.
+
+    const refresh = async () => {
+        await window.renderPopupManagerLinks();
+        if (typeof window.loadUpItems === 'function') window.loadUpItems();
+    };
+
+    rows.forEach(row => {
+        const isApi = row.source === 'api';
+        const item = document.createElement('div');
+        item.style.cssText = 'display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid #ffeca2;border-radius:6px;margin-bottom:8px;font-size:13px;background:#ffeca2;';
+
         let deadlineBadge = '';
         if (row.deadline) {
             const dParts = row.deadline.split('-');
             deadlineBadge = `<span style="color:#94a3b8; font-size:11px; margin-left:6px; font-weight:700;">(${dParts[1]}.${dParts[2]} 마감)</span>`;
         }
+        const apiBadge = isApi ? '<span style="background:#e0efff;color:#2b6cb0;font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;margin-right:6px;">API</span>' : '';
+        const btnStyle = 'border:0;font-weight:900;cursor:pointer;padding:5px 10px;border-radius:5px;font-size:12px;';
+        const firstBtn = `<button class="popup-up-edit-btn" style="${btnStyle}background:#fff0e4;color:#b96528;">수정</button>`;
 
-        item.innerHTML = `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:#5a4638;">${escapeHtml(row.title)}${deadlineBadge}</span><button class="popup-up-edit-btn" style="border:0;background:#ffeca2;color:#ffeca2;font-weight:900;cursor:pointer;padding:5px 10px;border-radius:5px;font-size:12px;">수정</button><button class="popup-up-delete-btn" style="border:0;background:#ffeca2;color:#d95d4f;font-weight:900;cursor:pointer;padding:5px 10px;border-radius:5px;font-size:12px;">삭제</button>`; 
-        
-        item.querySelector('.popup-up-edit-btn').onclick = () => {
-            window.editPopupManagerLink(row.id, row.title, row.link, row.deadline);
-        };
-        item.querySelector('.popup-up-delete-btn').onclick = async () => { 
-            if (confirm('이 업링크를 삭제할까요?')) { 
-                await deleteDoc(doc(db, 'uplink', row.id)); 
-                if (editingPopupManagerLinkId === row.id) window.cancelPopupManagerLinkEdit();
-                window.renderPopupManagerLinks(); 
-                if(typeof window.loadUpItems === 'function') window.loadUpItems(); 
-            } 
-        }; 
-        list.appendChild(item); 
+        item.innerHTML = `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:#5a4638;">${apiBadge}${escapeHtml(row.title)}${deadlineBadge}</span>${firstBtn}<button class="popup-up-delete-btn" style="${btnStyle}background:#fff0ed;color:#d95d4f;">삭제</button>`;
+
+        if (isApi) {
+            item.querySelector('.popup-up-edit-btn').onclick = () => {
+                window.editPopupManagerLink(row.id, row.title, row.link, row.deadline, 'api');
+            };
+            item.querySelector('.popup-up-delete-btn').onclick = async () => {
+                if (!isAdmin) return;
+                if (!confirm('이 API 링크를 삭제할까요?\n이후 API에서 다시 불러오지 않습니다.')) return;
+                try {
+                    await setDoc(doc(db, 'up_api_overrides', row.id), { deleted: true }, { merge: true });
+                    if (editingPopupManagerLinkId === row.id) window.cancelPopupManagerLinkEdit();
+                    showToast('삭제했습니다.');
+                    await refresh();
+                } catch (e) { showToast('삭제 실패: 권한을 확인해 주세요.'); }
+            };
+        } else {
+            item.querySelector('.popup-up-edit-btn').onclick = () => {
+                window.editPopupManagerLink(row.id, row.title, row.link, row.deadline);
+            };
+            item.querySelector('.popup-up-delete-btn').onclick = async () => {
+                if (confirm('이 업링크를 삭제할까요?')) {
+                    await deleteDoc(doc(db, 'uplink', row.id));
+                    if (editingPopupManagerLinkId === row.id) window.cancelPopupManagerLinkEdit();
+                    await refresh();
+                }
+            };
+        }
+        list.appendChild(item);
     });
 };
 
@@ -5562,7 +5595,9 @@ window.savePopupManagerLink = async function () {
     if(btn) btn.innerText = isEditing ? '수정 중...' : '추가 중...';
     
     try {
-        if (isEditing) {
+        if (isEditing && editingPopupManagerLinkSource === 'api') {
+            await setDoc(doc(db, 'up_api_overrides', editingPopupManagerLinkId), { title, link, deadline, deleted: false }, { merge: true });
+        } else if (isEditing) {
             await updateDoc(doc(db, 'uplink', editingPopupManagerLinkId), { title, link, deadline, updatedAt: new Date() });
         } else {
             await addDoc(collection(db, 'uplink'), { title, link, deadline, createdAt: new Date() });
@@ -5693,6 +5728,42 @@ window.savePopupManagerLink = async function () {
         document.body.insertAdjacentHTML('beforeend', `<div id="upRankingModal" class="modal"><div class="modal-content"><div class="up-ranking-header"><div class="up-ranking-header-title">${window.thumbsUpIcon(22, 'color:#ffeca2;margin-right:6px;')}UP 랭킹</div><button class="up-ranking-close-btn" onclick="document.getElementById('upRankingModal').style.display='none'">✕</button></div><div class="up-ranking-subrow"><div class="up-ranking-subtitle" id="upRankingContentTitle"></div><button class="up-ranking-go-btn" id="upRankingGoBtn">UP하러 가기</button><button class="up-ranking-original-btn" id="upRankingOriginalBtn">원문 보기</button></div><div class="up-ranking-list" id="upRankingList"></div><div class="up-ranking-footer"><span class="up-ranking-updated" id="upRankingUpdatedAt"></span></div></div></div>`);
     }
 
+    // ===== SOOP 게시판 API 연동: 게시글 안의 링크를 UP 링크로 자동 등록 (읽기 전용) =====
+    window.__apiUpItems = window.__apiUpItems || [];
+    window.fetchApiUpItems = async function () {
+        try {
+            const res = await fetch('/api/board-links');
+            if (!res.ok) throw new Error('http ' + res.status);
+            const json = await res.json();
+            const arr = Array.isArray(json?.items) ? json.items : [];
+            window.__apiUpItems = arr.filter(item => item && item.id && item.link).map(item => ({ ...item, collectionName: 'api' }));
+        } catch (_) { /* 실패해도 기존 DB/수동 항목은 그대로 동작 */ }
+        return window.__apiUpItems;
+    };
+    // 기존(DB/수동) 항목과 중복되지 않는 API 항목만 합쳐서 반환
+    window.mergeApiUpItems = async function (items, today) {
+        const apiItems = await window.fetchApiUpItems();
+        // 관리자가 설정한 개별 마감일 / 삭제 상태 (up_api_overrides/{apiItemId})
+        const overrides = {};
+        try { (await getDocs(collection(db, 'up_api_overrides'))).forEach(row => { overrides[row.id] = row.data(); }); } catch (_) {}
+        window.__apiUpOverrides = overrides;
+        const postNo = link => (String(link || '').match(/\/post\/(\d+)/) || [])[1];
+        const known = new Set(items.map(item => postNo(item.link)).filter(Boolean));
+        const merged = items.slice();
+        apiItems.forEach(rawItem => {
+            const ov = overrides[rawItem.id] || {};
+            if (ov.deleted) return; // 관리자가 삭제한 항목은 더 이상 불러오지 않음
+            const item = { ...rawItem, ...(ov.title ? { title: ov.title } : {}), ...(ov.link ? { link: ov.link } : {}), ...(ov.deadline ? { deadline: ov.deadline } : {}) };
+            const no = postNo(item.link);
+            if (no && known.has(no)) return;
+            if (item.deadline && today && item.deadline < today) return;
+            if (no) known.add(no);
+            merged.push(item);
+        });
+        merged.sort((a, b) => (a.deadline || '9999-12-31').localeCompare(b.deadline || '9999-12-31'));
+        return merged;
+    };
+
     window.openUpRanking = async function (id, collectionName) {
         ensureRankingModal();
         const modal = document.getElementById('upRankingModal');
@@ -5701,9 +5772,16 @@ window.savePopupManagerLink = async function () {
         if (title?.parentElement) title.parentElement.style.display = '';
         modal.style.display = 'flex'; title.textContent = '불러오는 중…'; list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오는 중입니다…</p>';
         try {
-            const snap = await getDoc(doc(db, collectionName, id));
-            if (!snap.exists()) throw new Error('missing item');
-            const ranking = await buildRanking({ id, collectionName, ...snap.data() });
+            let ranking;
+            if (collectionName === 'api') {
+                const apiItem = (window.__apiUpItems || []).find(item => item.id === id) || (await window.fetchApiUpItems()).find(item => item.id === id);
+                if (!apiItem) throw new Error('missing item');
+                ranking = await buildRanking(apiItem);
+            } else {
+                const snap = await getDoc(doc(db, collectionName, id));
+                if (!snap.exists()) throw new Error('missing item');
+                ranking = await buildRanking({ id, collectionName, ...snap.data() });
+            }
             title.textContent = ranking.title;
             list.innerHTML = ranking.html;
             requestAnimationFrame(() => centerHighlightedRanking(list));
@@ -5721,6 +5799,7 @@ window.savePopupManagerLink = async function () {
         modal.style.display = 'flex';
         list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">랭킹을 불러오는 중입니다…</p>';
         try {
+            if (!items.length) { list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:60px 12px;">등록된 UP 링크가 없습니다.</p>'; return; }
             const rankings = await Promise.all(items.map(item => buildRanking(item)));
             list.innerHTML = rankings.map((ranking, index) => `<section class="popup-up-ranking-section" style="${index ? 'border-top:2px solid #f1f5f9;padding-top:18px;margin-top:18px;' : ''}">
                 <div class="up-ranking-subrow" style="padding:0 0 12px">
@@ -5747,7 +5826,7 @@ window.savePopupManagerLink = async function () {
         const list = document.getElementById('upList'); if (!list) return;
         const [uplink, up] = await Promise.all([getDocs(collection(db, 'uplink')), getDocs(collection(db, 'up'))]);
         const today = todayString();
-        const items = [];
+        let items = [];
         const expired = [];
         [[uplink, 'uplink'], [up, 'up']].forEach(([snapshot, collectionName]) => snapshot.forEach(row => {
             const data = row.data();
@@ -5759,13 +5838,32 @@ window.savePopupManagerLink = async function () {
         }));
         purgeExpiredDocs(expired); // 마감 지난 항목 DB에서 자동 삭제
         items.sort((a, b) => (a.deadline || '9999-12-31').localeCompare(b.deadline || '9999-12-31'));
+        try { items = await window.mergeApiUpItems(items, today); } catch (_) {}
         list.innerHTML = items.length ? '' : '<p style="text-align:center;color:#94a3b8;padding:20px;">등록된 UP 링크가 없습니다.</p>';
         items.forEach(item => {
             const link = validUrl(item.link); const card = document.createElement('div');
             card.className = 'up-item-card'; card.style.cssText = 'background:#fff;border:2px solid #ffeca2;border-radius:20px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:10px;';
-            card.innerHTML = `<div style="flex:1;min-width:0;cursor:pointer"><div style="font-weight:800;color:#41522A;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.title)}</div>${item.deadline ? `<div style="font-size:11px;color:#64748b;margin-top:4px;">${escapeHtml(item.deadline)} 마감</div>` : ''}</div><button class="up-ranking-go-btn" style="padding:6px 10px;font-size:12px;" title="UP 랭킹">${window.thumbsUpIcon(13)} 랭킹</button>${isAdmin ? '<button style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제">×</button>' : ''}`;
+            card.innerHTML = `<div style="flex:1;min-width:0;cursor:pointer"><div style="font-weight:800;color:#41522A;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.title)}</div>${item.deadline ? `<div style="font-size:11px;color:#64748b;margin-top:4px;">${escapeHtml(item.deadline)} 마감</div>` : ''}</div><button class="up-ranking-go-btn" style="padding:6px 10px;font-size:12px;" title="UP 랭킹">${window.thumbsUpIcon(13)} 랭킹</button>${(isAdmin && item.collectionName !== 'api') ? '<button style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제">×</button>' : ''}${(isAdmin && item.collectionName === 'api') ? '<button class="up-api-deadline-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:15px;" title="마감일 설정">📅</button><button class="up-api-del-btn" style="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;" title="삭제(다시 불러오지 않음)">×</button>' : ''}`;
             card.firstElementChild.onclick = () => link && window.open(link, '_blank', 'noopener'); card.querySelector('.up-ranking-go-btn').onclick = () => window.openUpRanking(item.id, item.collectionName);
-            const remove = card.lastElementChild; if (isAdmin && remove.tagName === 'BUTTON' && !remove.classList.contains('up-ranking-go-btn')) remove.onclick = async () => { if (confirm('이 업링크를 삭제할까요?')) { await deleteDoc(doc(db, item.collectionName, item.id)); window.loadUpItems(); window.renderPopupManagerLinks?.(); } };
+            const remove = card.lastElementChild; if (isAdmin && item.collectionName !== 'api' && remove.tagName === 'BUTTON' && !remove.classList.contains('up-ranking-go-btn')) remove.onclick = async () => { if (confirm('이 업링크를 삭제할까요?')) { await deleteDoc(doc(db, item.collectionName, item.id)); window.loadUpItems(); window.renderPopupManagerLinks?.(); } };
+            if (isAdmin && item.collectionName === 'api') {
+                card.querySelector('.up-api-deadline-btn').onclick = async () => {
+                    const input = prompt('마감일을 입력하세요 (YYYY-MM-DD)\n비워두면 자동 마감일(작성일 +7일)을 사용합니다.', item.deadline || '');
+                    if (input === null) return;
+                    const value = input.trim();
+                    if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) { alert('YYYY-MM-DD 형식으로 입력해 주세요.'); return; }
+                    try {
+                        if (value) await setDoc(doc(db, 'up_api_overrides', item.id), { deadline: value, deleted: false }, { merge: true });
+                        else await setDoc(doc(db, 'up_api_overrides', item.id), { deadline: '' }, { merge: true });
+                        window.loadUpItems();
+                    } catch (_) { alert('저장하지 못했습니다. 권한을 확인해 주세요.'); }
+                };
+                card.querySelector('.up-api-del-btn').onclick = async () => {
+                    if (!confirm('이 링크를 삭제할까요? (이후 API에서 다시 불러오지 않습니다)')) return;
+                    try { await setDoc(doc(db, 'up_api_overrides', item.id), { deleted: true }, { merge: true }); window.loadUpItems(); }
+                    catch (_) { alert('삭제하지 못했습니다. 권한을 확인해 주세요.'); }
+                };
+            }
             list.appendChild(card);
         });
     };
@@ -5774,7 +5872,7 @@ window.savePopupManagerLink = async function () {
         const hideUntil = Number(localStorage.getItem('hideUpPopupUntil') || 0);
         if (hideUntil && Date.now() < hideUntil) return;
         const [uplink, up] = await Promise.all([getDocs(collection(db, 'uplink')), getDocs(collection(db, 'up'))]);
-        const today = todayString(); const items = []; const expired = [];
+        const today = todayString(); let items = []; const expired = [];
         [[uplink, 'uplink'], [up, 'up']].forEach(([snapshot, collectionName]) => snapshot.forEach(row => {
             const data = row.data();
             if (!data.deadline || data.deadline >= today) {
@@ -5785,6 +5883,7 @@ window.savePopupManagerLink = async function () {
         }));
         purgeExpiredDocs(expired); // 마감 지난 항목 DB에서 자동 삭제
         items.sort((a, b) => (a.deadline || '9999-12-31').localeCompare(b.deadline || '9999-12-31'));
+        try { items = await window.mergeApiUpItems(items, today); } catch (_) {}
         let image = '';
         try {
             const snap = await getDoc(doc(db, 'settings', 'up_popup'));
@@ -6233,12 +6332,11 @@ window.openUpDirectRanking = async function() {
             return (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0);
         });
         
+        // SOOP 게시판 API 항목 합치기
+        try { items = await window.mergeApiUpItems(items, todayStr); } catch (_) {}
+
         // 진행 중인 UP 콘텐츠를 모두 한 랭킹 모달에 표시
-        if (items.length > 0) {
-            window.openAllUpRankings(items);
-        } else {
-            showToast('현재 진행 중인 UP 컨텐츠가 없습니다.');
-        }
+        window.openAllUpRankings(items); // 없어도 모달을 열어 '없음' 안내를 보여줌
         
     } catch (error) {
         console.error("UP 랭킹을 불러오는 중 오류 발생:", error);
@@ -6618,7 +6716,12 @@ window.saveQuickMemo = function() {
     if (!editor) return;
     clearTimeout(quickMemoSaveTimer);
     quickMemoSaveTimer = setTimeout(() => setDoc(QUICK_MEMO_DOC, { html: editor.innerHTML, updatedAt: new Date() }, { merge: true })
-        .catch(error => console.error('메모 저장 실패:', error)), 500);
+        .catch(error => {
+            console.error('메모 저장 실패:', error, '로그인 UID:', auth.currentUser?.uid);
+            showToast(error.code === 'permission-denied'
+                ? '메모 저장 권한이 없습니다. Firebase 규칙의 관리자 UID를 확인해 주세요.'
+                : `메모 저장 실패: ${error.code || error.message}`);
+        }), 500);
 };
 window.startQuickMemoDrag = function(event) {
     if (event.target.closest('button') || event.button !== 0) return;
