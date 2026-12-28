@@ -4453,3 +4453,15 @@ a.up-ranking-row { text-decoration:none; color:inherit; cursor:pointer; }
 .my-comment-body:hover .my-comment-text { text-decoration:none; }
 .my-comment-body[open] .my-comment-text { white-space:pre-wrap; overflow:visible; overflow-wrap:anywhere; }
 .my-comment-images img { display:block; max-width:100%; height:auto; margin-top:10px; border-radius:12px; }
+
+/* 일정 카드 · 오늘의 일정 볼드체
+   폰트에 굵은 글씨가 따로 없어서, 이 영역만 브라우저의 굵게 표현을 허용합니다. */
+.event-tag div,
+.event-tag span,
+.event-tag .event-time-badge,
+.week-row .event-tag .event-time-badge,
+.summary-item span,
+.summary-item span.summary-time-badge:last-child:not(:first-child) {
+    font-synthesis: weight !important;
+    font-weight: 700 !important;
+}

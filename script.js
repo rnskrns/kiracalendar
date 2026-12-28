@@ -4502,7 +4502,7 @@ function updateSummary() {
             // 💡 이 부분이 변경되었습니다! 개별 일정(showInfoByEvent) -> 통합 일정(showDayInfo)
             item.onclick = () => showDayInfo(dateId, todaysEvents, ev.id);
             
-            item.innerHTML = `<span style="flex: 1; text-align: left; font-weight: 800; white-space: normal; word-break: break-word;">${ev.title}</span>${ev.time ? `<span style="font-size: 12px; font-weight: 800; opacity: 0.8; white-space: nowrap;">${formatTime12h(ev.time)}</span>` : ''}`;
+            item.innerHTML = `<span style="flex: 1; text-align: left; font-weight: 800; white-space: normal; word-break: break-word;">${ev.title}</span>${ev.time ? `<span class="summary-time-badge">${formatTime12h(ev.time)}</span>` : ''}`;
             cont.appendChild(item);
         });
     } else { 
