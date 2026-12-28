@@ -5721,6 +5721,12 @@ window.savePopupManagerLink = async function () {
         </div>`;
     }
 
+    // 댓글이 하나면 펼친 상태, 2개 이상이면 접힌 상태로 보여줍니다.
+    function openIfSingle(container) {
+        const comments = container.querySelectorAll('.my-comment-body');
+        if (comments.length === 1) comments[0].open = true;
+    }
+
     function centerHighlightedRanking(list) {
         const highlightedRow = list?.querySelector('.up-ranking-row-pinned');
         if (!highlightedRow) return;
@@ -5811,7 +5817,7 @@ window.savePopupManagerLink = async function () {
                 ranking = await buildRanking({ id, collectionName, ...snap.data() });
             }
             title.textContent = ranking.title;
-            list.innerHTML = ranking.html;
+            list.innerHTML = ranking.html; openIfSingle(list);
             requestAnimationFrame(() => centerHighlightedRanking(list));
             ['upRankingGoBtn', 'upRankingOriginalBtn'].forEach(buttonId => { document.getElementById(buttonId).onclick = () => ranking.link && window.open(ranking.link, '_blank', 'noopener'); });
             document.getElementById('upRankingUpdatedAt').textContent = `실시간 업데이트: ${new Date().toLocaleString('ko-KR')}`;
@@ -5835,7 +5841,7 @@ window.savePopupManagerLink = async function () {
                     ${ranking.link ? `<button class="up-ranking-go-btn all-up-go-btn" data-ranking-index="${index}">UP하러 가기</button>` : ''}
                 </div>
                 <div>${ranking.html}</div>
-            </section>`).join('');
+            </section>`).join(''); openIfSingle(list);
             list.querySelectorAll('.all-up-go-btn').forEach(button => {
                 button.onclick = () => {
                     const ranking = rankings[Number(button.dataset.rankingIndex)];
@@ -5938,7 +5944,7 @@ window.savePopupManagerLink = async function () {
                             ${ranking.link ? `<button class="up-ranking-go-btn popup-up-go-btn" data-ranking-index="${index}">UP하러 가기</button>` : ''}
                         </div>
                         <div>${ranking.html}</div>
-                    </section>`).join('');
+                    </section>`).join(''); openIfSingle(body);
                     body.querySelectorAll('.popup-up-go-btn').forEach(button => {
                         button.onclick = () => {
                             const ranking = rankings[Number(button.dataset.rankingIndex)];
