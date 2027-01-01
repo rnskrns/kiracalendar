@@ -6539,6 +6539,8 @@ window.showDayInfo = async function(dateId, dayEvents, selectedEventId = null) {
     const noticeArea = document.createElement('div');
     noticeArea.id = 'dayInfoNoticeArea';
     list.appendChild(noticeArea);
+    // 공지 응답을 기다리지 않고 팝업을 먼저 띄웁니다.
+    document.getElementById('dayInfoModal').style.display = 'flex';
     const escapeHtml = (val = '') => String(val).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const noticeBoardUrl = 'https://www.sooplive.com/station/kirababy2/board/105135779';
     try {
@@ -6580,7 +6582,6 @@ window.showDayInfo = async function(dateId, dayEvents, selectedEventId = null) {
         console.warn('SOOP 일정 공지 게시판 조회 실패:', e);
         noticeArea.innerHTML = `<a class="notice-board-fallback" href="${noticeBoardUrl}" target="_blank" rel="noopener noreferrer">SOOP 공지 게시판 열기 ↗</a>`;
     }
-    document.getElementById('dayInfoModal').style.display = 'flex';
 };
 
 
